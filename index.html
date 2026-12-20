@@ -1,0 +1,3394 @@
+<!doctype html>
+<html lang="ru" x-data="app()" x-init="init()" :class="{'dark': dark}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F5F5F7">
+  <title>Считай Калории — дневник питания</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="config.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Arial', 'sans-serif'] },
+          colors: { cal: '#FF6B3D', prot: '#3B82F6', fat: '#F59E0B', carb: '#10B981', lime: '#C8F53F' }
+        }
+      }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+  <style>
+    :root {
+      --bg: #F5F5F7; --card: #FFFFFF; --card2: #F3F3F6; --card3: #E9E9EE;
+      --text: #111114; --text2: #5C5C68; --muted: #8E8E9A;
+      --border: rgba(17,17,20,.07); --border2: rgba(17,17,20,.11);
+      --tabbar: rgba(255,255,255,.86); --sheet: #FFFFFF;
+      --overlay: rgba(15,15,22,.42);
+      --shadow: 0 1px 2px rgba(16,24,40,.04), 0 8px 24px -10px rgba(16,24,40,.10);
+      --shadow-lg: 0 24px 70px -14px rgba(16,24,40,.30);
+      --ring-track: rgba(17,17,20,.07); --chip: rgba(17,17,20,.055);
+      --coral: #FF6B3D; --blue: #3B82F6; --amber: #F59E0B; --green: #10B981;
+      --lime: #C8F53F; --lime-ink: #4D7C0F; --danger: #EF4444;
+      color-scheme: light;
+    }
+    .dark {
+      --bg: #0D0D0F; --card: #17171B; --card2: #202026; --card3: #2B2B33;
+      --text: #F5F5F7; --text2: #B6B6C2; --muted: #7E7E8C;
+      --border: rgba(255,255,255,.07); --border2: rgba(255,255,255,.12);
+      --tabbar: rgba(24,24,29,.82); --sheet: #17171B;
+      --overlay: rgba(0,0,0,.62);
+      --shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 10px 30px -14px rgba(0,0,0,.65);
+      --shadow-lg: 0 24px 70px -14px rgba(0,0,0,.75);
+      --ring-track: rgba(255,255,255,.08); --chip: rgba(255,255,255,.075);
+      --coral: #FF7A4D; --lime-ink: #C8F53F; --danger: #F87171;
+      color-scheme: dark;
+    }
+    * { -webkit-tap-highlight-color: transparent; }
+    [x-cloak] { display: none !important; }
+    html, body { min-height: 100%; overflow-x: hidden; }
+    .ob-wrap .inp { background: var(--card); border-color: var(--border2); }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+      transition: background-color .35s ease, color .35s ease;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 24px; box-shadow: var(--shadow); }
+    .card-in { background: var(--card2); border-radius: 18px; }
+    .press { transition: transform .18s cubic-bezier(.22,1.4,.36,1), opacity .18s ease, background-color .2s ease; }
+    .press:active { transform: scale(.965); opacity: .88; }
+    .btn-primary {
+      background: linear-gradient(135deg, #FF854F 0%, #FF5A2A 100%); color: #fff; font-weight: 700;
+      border-radius: 18px; box-shadow: 0 12px 26px -10px rgba(255,107,61,.65);
+    }
+    .btn-primary:disabled { opacity: .55; box-shadow: none; }
+    .btn-ghost { background: var(--chip); color: var(--text); font-weight: 600; border-radius: 16px; }
+    .inp {
+      width: 100%; background: var(--card2); border: 1.5px solid transparent; border-radius: 16px;
+      padding: 12px 14px; font-weight: 600; font-size: 16px; color: var(--text); outline: none;
+      transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+      appearance: none; -moz-appearance: textfield;
+    }
+    .inp::placeholder { color: var(--muted); font-weight: 500; }
+    .inp:focus { border-color: var(--coral); background: var(--card); box-shadow: 0 0 0 4px rgba(255,107,61,.12); }
+    .inp::-webkit-outer-spin-button, .inp::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    select.inp { background-image: none; }
+    input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+    textarea.inp { resize: none; line-height: 1.45; }
+    .seg { display: flex; background: var(--chip); border-radius: 16px; padding: 4px; gap: 4px; }
+    .seg > button { flex: 1; padding: 8px 10px; border-radius: 12px; font-size: 13px; font-weight: 700; color: var(--text2); transition: all .28s cubic-bezier(.22,1.4,.36,1); }
+    .seg > button.on { background: var(--card); color: var(--text); box-shadow: 0 2px 10px rgba(0,0,0,.10); }
+    .dark .seg > button.on { background: var(--card3); }
+    .chip {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 13px; border-radius: 999px;
+      background: var(--chip); font-size: 12.5px; font-weight: 600; color: var(--text2); white-space: nowrap;
+      transition: all .22s cubic-bezier(.22,1.4,.36,1);
+    }
+    .chip.on { background: var(--text); color: var(--bg); }
+    .chip-coral.on { background: var(--coral); color: #fff; }
+    .sec-title { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .07em; text-transform: uppercase; }
+    .hscroll { overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch; }
+    .hscroll::-webkit-scrollbar { display: none; }
+    .ring-prog { transition: stroke-dashoffset 1.15s cubic-bezier(.22,1,.36,1), stroke .45s ease; }
+    .bar-anim { transition: width 1s cubic-bezier(.22,1.3,.36,1), background-color .3s ease; }
+    .rise { animation: rise .55s cubic-bezier(.22,1,.36,1) both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn .35s ease both; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .pop { animation: pop .45s cubic-bezier(.22,1.6,.36,1) both; }
+    @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .pulse-soft { animation: pulseSoft 2.4s ease-in-out infinite; }
+    @keyframes pulseSoft { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
+    .skeleton { background: linear-gradient(90deg, var(--card2) 25%, var(--card3) 37%, var(--card2) 63%); background-size: 400% 100%; animation: shimmer 1.4s ease infinite; border-radius: 12px; }
+    @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+    /* ---- bottom sheets ---- */
+    .sheet-ov { position: fixed; inset: 0; background: var(--overlay); z-index: 55; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+    .sheet {
+      position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; width: 100%; max-width: 520px;
+      background: var(--sheet); border-radius: 30px 30px 0 0; box-shadow: var(--shadow-lg);
+      z-index: 60; max-height: 93vh; max-height: 93dvh; display: flex; flex-direction: column; overflow: hidden;
+      padding-bottom: env(safe-area-inset-bottom); border: 1px solid var(--border); border-bottom: none;
+    }
+    .grab { width: 40px; height: 5px; border-radius: 999px; background: var(--border2); margin: 10px auto 4px; flex-shrink: 0; }
+    .sh-enter { transition: transform .55s cubic-bezier(.22,1.42,.36,1); }
+    .sh-enter-start { transform: translateY(105%); }
+    .sh-enter-end { transform: translateY(0); }
+    .sh-leave { transition: transform .28s cubic-bezier(.4,0,.75,.2); }
+    .sh-leave-start { transform: translateY(0); }
+    .sh-leave-end { transform: translateY(105%); }
+    .ov-enter { transition: opacity .32s ease; }
+    .ov-enter-start { opacity: 0; }
+    .ov-enter-end { opacity: 1; }
+    .ov-leave { transition: opacity .24s ease; }
+    .ov-leave-start { opacity: 1; }
+    .ov-leave-end { opacity: 0; }
+    /* ---- tab bar ---- */
+    .tabbar {
+      position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);
+      bottom: calc(14px + env(safe-area-inset-bottom)); width: min(440px, calc(100% - 28px));
+      background: var(--tabbar); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--border2); border-radius: 26px;
+      box-shadow: 0 14px 40px -12px rgba(0,0,0,.28); display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px;
+    }
+    .tab-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 6px; border-radius: 20px; font-size: 11px; font-weight: 700; color: var(--muted); transition: color .25s ease, background-color .25s ease, transform .2s cubic-bezier(.22,1.4,.36,1); }
+    .tab-btn:active { transform: scale(.94); }
+    .tab-btn.on { color: var(--coral); background: rgba(255,107,61,.11); }
+    /* ---- toast ---- */
+    .toast {
+      position: fixed; left: 50%; bottom: calc(98px + env(safe-area-inset-bottom)); z-index: 90;
+      max-width: min(420px, calc(100% - 32px)); display: flex; align-items: center; gap: 10px;
+      padding: 12px 16px; border-radius: 20px; background: var(--text); color: var(--bg);
+      font-size: 13.5px; font-weight: 600; box-shadow: 0 18px 40px -12px rgba(0,0,0,.45); pointer-events: none;
+      transform: translateX(-50%);
+    }
+    .to-enter { transition: opacity .4s ease, transform .5s cubic-bezier(.22,1.5,.36,1); }
+    .to-enter-start { opacity: 0; transform: translate(-50%, 22px) scale(.9); }
+    .to-enter-end { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    .to-leave { transition: opacity .25s ease, transform .25s ease; }
+    .to-leave-start { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    .to-leave-end { opacity: 0; transform: translate(-50%, 10px) scale(.95); }
+    /* ---- water glass ---- */
+    .glass {
+      position: relative; width: 54px; height: 70px; flex-shrink: 0; overflow: hidden;
+      border-radius: 9px 9px 20px 20px; border: 2.5px solid var(--border2); background: var(--card2);
+      box-shadow: inset 0 2px 6px rgba(0,0,0,.05);
+    }
+    .glass-fill {
+      position: absolute; left: 0; right: 0; bottom: 0; min-height: 0;
+      background: linear-gradient(180deg, #60C8FF 0%, #2F80ED 100%);
+      transition: height 1.05s cubic-bezier(.22,1.25,.36,1);
+    }
+    .glass-fill::before, .glass-fill::after {
+      content: ''; position: absolute; left: -25%; width: 150%; height: 11px; border-radius: 50%;
+      background: rgba(255,255,255,.38); top: -4px; animation: waveX 2.8s ease-in-out infinite alternate;
+    }
+    .glass-fill::after { background: rgba(255,255,255,.20); top: -6px; animation-duration: 4.2s; animation-direction: alternate-reverse; }
+    @keyframes waveX { from { transform: translateX(-8%) rotate(-2deg); } to { transform: translateX(8%) rotate(2deg); } }
+    .glass-shine { position: absolute; left: 8px; top: 10px; width: 6px; height: 30px; border-radius: 99px; background: rgba(255,255,255,.35); }
+    .splash { animation: splash .55s cubic-bezier(.22,1.5,.36,1); }
+    @keyframes splash { 0% { transform: scale(1); } 35% { transform: scale(1.13) rotate(-3deg); } 100% { transform: scale(1) rotate(0); } }
+    /* ---- swipe rows ---- */
+    .swipe-wrap { position: relative; border-radius: 18px; overflow: hidden; }
+    .swipe-del { position: absolute; top: 0; right: 0; bottom: 0; width: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: #EF4444; color: #fff; font-size: 11px; font-weight: 700; }
+    .swipe-inner { position: relative; z-index: 1; background: var(--card2); border-radius: 18px; transition: transform .32s cubic-bezier(.22,1.3,.36,1); touch-action: pan-y; will-change: transform; }
+    .swipe-inner.dragging { transition: none; }
+    /* ---- onboarding ---- */
+    .ob-wrap { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: var(--bg); }
+    .ob-blob { position: absolute; border-radius: 999px; filter: blur(70px); pointer-events: none; opacity: .55; }
+    .opt-card { border: 1.5px solid var(--border); background: var(--card); border-radius: 18px; transition: all .25s cubic-bezier(.22,1.4,.36,1); }
+    .opt-card.on { border-color: var(--coral); background: rgba(255,107,61,.08); box-shadow: 0 8px 22px -12px rgba(255,107,61,.55); transform: translateY(-1px); }
+    .opt-card:active { transform: scale(.98); }
+    .dark .opt-card.on { background: rgba(255,122,77,.13); }
+    .step-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: var(--chip); font-size: 11px; font-weight: 700; color: var(--text2); }
+    .source-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
+    .meal-collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .38s cubic-bezier(.22,1.2,.36,1); }
+    .meal-collapse.open { grid-template-rows: 1fr; }
+    .meal-collapse > div { overflow: hidden; }
+    .rot { transition: transform .35s cubic-bezier(.22,1.4,.36,1); }
+    .rot.open { transform: rotate(180deg); }
+    .dash-btn { border: 1.5px dashed var(--border2); border-radius: 16px; color: var(--text2); font-weight: 600; font-size: 13px; transition: all .2s ease; }
+    .dash-btn:active { transform: scale(.98); background: var(--chip); }
+    .cal-col { transition: height .85s cubic-bezier(.22,1.25,.36,1); }
+    .spin { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  </style>
+</head>
+<body>
+<div class="relative min-h-screen">
+
+  <!-- ======================= SPLASH ======================= -->
+  <div x-show="loading" x-cloak class="fixed inset-0 z-[100] grid place-items-center" style="background: var(--bg)">
+    <div class="flex flex-col items-center gap-5">
+      <div class="relative w-[84px] h-[84px] pulse-soft">
+        <svg viewBox="0 0 96 96" class="w-full h-full -rotate-90">
+          <circle cx="48" cy="48" r="40" fill="none" stroke="var(--ring-track)" stroke-width="9"/>
+          <circle cx="48" cy="48" r="40" fill="none" stroke="url(#splashG)" stroke-width="9" stroke-linecap="round" stroke-dasharray="188 252"/>
+        </svg>
+        <div class="absolute inset-0 grid place-items-center">
+          <div class="w-4 h-4 rounded-full" style="background: var(--lime)"></div>
+        </div>
+        <svg width="0" height="0" class="absolute"><defs><linearGradient id="splashG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF854F"/><stop offset="1" stop-color="#FF5A2A"/></linearGradient></defs></svg>
+      </div>
+      <div class="text-[13px] font-semibold text-[var(--muted)]">Загружаем дневник…</div>
+    </div>
+  </div>
+
+  <!-- ======================= FATAL ERROR ======================= -->
+  <div x-show="!loading && fatalError" x-cloak class="fixed inset-0 z-[95] grid place-items-center px-6" style="background: var(--bg)">
+    <div class="card w-full max-w-[380px] p-6 text-center">
+      <div class="text-4xl mb-3">📡</div>
+      <div class="text-[17px] font-bold">Не удалось загрузить данные</div>
+      <div class="text-[13px] text-[var(--text2)] mt-1.5" x-text="fatalError"></div>
+      <button class="btn-primary w-full py-3.5 mt-5 press" @click="retryBootstrap()">Попробовать снова</button>
+    </div>
+  </div>
+
+  <!-- ======================= ONBOARDING ======================= -->
+  <div x-show="showOnboarding" x-cloak class="ob-wrap">
+    <div class="ob-blob" style="width: 280px; height: 280px; background: #FF6B3D; top: -110px; right: -90px; opacity: .28"></div>
+    <div class="ob-blob" style="width: 240px; height: 240px; background: #C8F53F; bottom: -110px; left: -90px; opacity: .25"></div>
+    <div class="relative mx-auto flex min-h-full w-full max-w-[480px] flex-col px-5"
+         style="padding-top: calc(env(safe-area-inset-top) + 16px); padding-bottom: calc(env(safe-area-inset-bottom) + 20px)">
+
+      <!-- top bar -->
+      <div class="flex items-center gap-3 h-11">
+        <button x-show="ob.step > 0" @click="obBack()" class="press w-10 h-10 grid place-items-center rounded-full shrink-0" style="background: var(--chip)" aria-label="Назад">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="flex-1 flex items-center gap-2" x-show="ob.step > 0">
+          <div class="flex-1 h-1.5 rounded-full overflow-hidden" style="background: var(--ring-track)">
+            <div class="h-full rounded-full bar-anim" :style="`width:${(ob.step / 3) * 100}%; background: linear-gradient(90deg, #FF854F, #FF5A2A)`"></div>
+          </div>
+          <span class="text-[11px] font-bold text-[var(--muted)] num" x-text="ob.step + ' / 3'"></span>
+        </div>
+        <div class="flex-1" x-show="ob.step === 0"></div>
+        <div class="flex items-center gap-1.5 text-[12px] font-bold px-2.5 py-1.5 rounded-full" style="background: var(--chip)" x-show="ob.step === 0">
+          <span>🍎</span><span>Считай Калории</span>
+        </div>
+      </div>
+
+      <!-- STEP 0: welcome -->
+      <div x-show="ob.step === 0" class="flex-1 flex flex-col">
+        <div class="flex-1 flex flex-col justify-center py-7">
+          <div class="w-[76px] h-[76px] rounded-[24px] grid place-items-center mb-6" style="background: linear-gradient(135deg,#FF854F,#FF5A2A); box-shadow: 0 18px 40px -12px rgba(255,107,61,.65)">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="46 18" transform="rotate(-90)"><circle cx="12" cy="12" r="8"/></svg>
+          </div>
+          <h1 class="text-[34px] leading-[1.08] font-extrabold tracking-tight">Считай<br>Калории</h1>
+          <p class="mt-3 text-[15px] leading-relaxed text-[var(--text2)]">Дневник питания, который сам превращает «овсянка 200 г, два яйца и капучино» в готовые КБЖУ.</p>
+          <div class="mt-7 space-y-2.5">
+            <div class="card flex items-center gap-3.5 p-3.5">
+              <div class="w-10 h-10 rounded-2xl grid place-items-center text-[19px] shrink-0" style="background: rgba(255,107,61,.12)">✨</div>
+              <div class="min-w-0"><div class="text-[14px] font-bold">ИИ-запись и фото тарелки</div><div class="text-[12px] text-[var(--text2)]">Опишите словами или снимите блюдо</div></div>
+            </div>
+            <div class="card flex items-center gap-3.5 p-3.5">
+              <div class="w-10 h-10 rounded-2xl grid place-items-center text-[19px] shrink-0" style="background: rgba(59,130,246,.12)">🎯</div>
+              <div class="min-w-0"><div class="text-[14px] font-bold">Личная норма КБЖУ</div><div class="text-[12px] text-[var(--text2)]">Формула Миффлина-Сан Жеора</div></div>
+            </div>
+            <div class="card flex items-center gap-3.5 p-3.5">
+              <div class="w-10 h-10 rounded-2xl grid place-items-center text-[19px] shrink-0" style="background: rgba(16,185,129,.12)">🥗</div>
+              <div class="min-w-0"><div class="text-[14px] font-bold">125+ продуктов и режим «Примерно»</div><div class="text-[12px] text-[var(--text2)]">Поиск по базе или один тап на порцию</div></div>
+            </div>
+            <div class="card flex items-center gap-3.5 p-3.5">
+              <div class="w-10 h-10 rounded-2xl grid place-items-center text-[19px] shrink-0" style="background: rgba(200,245,63,.22)">🔥</div>
+              <div class="min-w-0"><div class="text-[14px] font-bold">Серия дней, вода и график веса</div><div class="text-[12px] text-[var(--text2)]">Индекс питания и статистика за неделю и месяц</div></div>
+            </div>
+          </div>
+        </div>
+        <button class="btn-primary w-full py-4 text-[16px] press flex items-center justify-center gap-2" @click="obNext()">
+          Начать <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+
+      <!-- STEP 1: body params -->
+      <div x-show="ob.step === 1" class="flex-1 flex flex-col pt-5">
+        <div class="step-pill self-start">Шаг 1 из 3</div>
+        <h2 class="text-[27px] font-extrabold tracking-tight mt-3">Расскажите о себе</h2>
+        <p class="text-[14px] text-[var(--text2)] mt-1.5">Эти данные нужны, чтобы рассчитать индивидуальную норму калорий.</p>
+
+        <div class="mt-6">
+          <div class="sec-title mb-2">Пол</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button class="opt-card p-3.5 flex items-center gap-3 text-left" :class="{'on': ob.sex === 'male'}" @click="obSet('sex', 'male')">
+              <span class="text-[22px]">♂️</span>
+              <span class="text-[14.5px] font-bold">Мужчина</span>
+            </button>
+            <button class="opt-card p-3.5 flex items-center gap-3 text-left" :class="{'on': ob.sex === 'female'}" @click="obSet('sex', 'female')">
+              <span class="text-[22px]">♀️</span>
+              <span class="text-[14.5px] font-bold">Женщина</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-5 grid grid-cols-3 gap-2.5">
+          <label class="block">
+            <span class="sec-title mb-2 block">Возраст</span>
+            <div class="relative">
+              <input class="inp text-center pr-8 num" type="number" inputmode="numeric" x-model.number="ob.age" @input="obTouch()" min="10" max="100" placeholder="28">
+              <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[var(--muted)] pointer-events-none">лет</span>
+            </div>
+          </label>
+          <label class="block">
+            <span class="sec-title mb-2 block">Рост</span>
+            <div class="relative">
+              <input class="inp text-center pr-8 num" type="number" inputmode="numeric" x-model.number="ob.height_cm" @input="obTouch()" min="100" max="250" placeholder="175">
+              <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[var(--muted)] pointer-events-none">см</span>
+            </div>
+          </label>
+          <label class="block">
+            <span class="sec-title mb-2 block">Вес</span>
+            <div class="relative">
+              <input class="inp text-center pr-8 num" type="number" inputmode="decimal" step="0.1" x-model.number="ob.weight_kg" @input="obTouch()" min="25" max="350" placeholder="75">
+              <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[var(--muted)] pointer-events-none">кг</span>
+            </div>
+          </label>
+        </div>
+        <p class="mt-3 text-[12.5px] font-semibold" style="color: var(--danger)" x-show="obError" x-text="obError"></p>
+
+        <div class="flex-1"></div>
+        <button class="btn-primary w-full py-4 text-[16px] press mt-6" @click="obNext()">Далее</button>
+      </div>
+
+      <!-- STEP 2: activity & goal -->
+      <div x-show="ob.step === 2" class="flex-1 flex flex-col pt-5">
+        <div class="step-pill self-start">Шаг 2 из 3</div>
+        <h2 class="text-[27px] font-extrabold tracking-tight mt-3">Активность и цель</h2>
+        <p class="text-[14px] text-[var(--text2)] mt-1.5">Учитываем ваш образ жизни и то, к какому результату вы идёте.</p>
+
+        <div class="mt-6">
+          <div class="sec-title mb-2">Уровень активности</div>
+          <div class="space-y-2">
+            <template x-for="(v, k) in activityLevels" :key="k">
+              <button class="opt-card w-full p-3.5 flex items-center gap-3 text-left" :class="{'on': ob.activity_level === k}" @click="obSet('activity_level', k)">
+                <div class="flex-1 min-w-0">
+                  <div class="text-[14px] font-bold" x-text="v.label"></div>
+                  <div class="text-[12px] text-[var(--text2)] leading-snug" x-text="v.desc"></div>
+                </div>
+                <span class="text-[11.5px] font-bold num px-2 py-1 rounded-full shrink-0" :style="ob.activity_level === k ? 'background: var(--coral); color: #fff' : 'background: var(--chip); color: var(--text2)'" x-text="'×' + v.factor"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <div class="mt-6">
+          <div class="sec-title mb-2">Цель</div>
+          <div class="grid grid-cols-3 gap-2.5">
+            <template x-for="(g, k) in goals" :key="k">
+              <button class="opt-card p-3 flex flex-col items-center text-center gap-1" :class="{'on': ob.goal === k}" @click="obSet('goal', k)">
+                <span class="text-[22px]" x-text="g.emoji"></span>
+                <span class="text-[13px] font-bold leading-tight" x-text="g.label"></span>
+                <span class="text-[10.5px] text-[var(--text2)] leading-tight" x-text="g.desc"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <div class="flex-1"></div>
+        <button class="btn-primary w-full py-4 text-[16px] press mt-6" @click="obNext()">Рассчитать норму</button>
+      </div>
+
+      <!-- STEP 3: result -->
+      <div x-show="ob.step === 3" class="flex-1 flex flex-col pt-5">
+        <div class="step-pill self-start">Шаг 3 из 3</div>
+        <h2 class="text-[27px] font-extrabold tracking-tight mt-3">Ваша дневная норма</h2>
+        <p class="text-[14px] text-[var(--text2)] mt-1.5">Позже её можно изменить в профиле в любой момент.</p>
+
+        <div class="card mt-5 p-5 text-center relative overflow-hidden">
+          <div class="absolute inset-x-0 top-0 h-32 pointer-events-none" style="background: radial-gradient(60% 100% at 50% 0%, rgba(255,107,61,.14), transparent 70%)"></div>
+          <div class="relative inline-block">
+            <svg width="190" height="190" viewBox="0 0 190 190" class="-rotate-90">
+              <defs><linearGradient id="obRingG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF854F"/><stop offset="1" stop-color="#FF5A2A"/></linearGradient></defs>
+              <circle cx="95" cy="95" r="78" fill="none" stroke="var(--ring-track)" stroke-width="13"/>
+              <circle cx="95" cy="95" r="78" fill="none" stroke="url(#obRingG)" stroke-width="13" stroke-linecap="round"
+                      :stroke-dasharray="obRingC" :stroke-dashoffset="obRingC * 0.24" class="ring-prog" style="filter: drop-shadow(0 6px 12px rgba(255,107,61,.35))"/>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <div class="sec-title">Норма в день</div>
+              <div class="text-[42px] leading-none font-extrabold num tracking-tight mt-1.5" x-text="fmt(obPreview.target_calories)"></div>
+              <div class="text-[13px] font-semibold text-[var(--text2)] mt-1">ккал</div>
+            </div>
+          </div>
+          <div class="flex items-center justify-center gap-2 mt-3 text-[12px] font-semibold text-[var(--text2)]">
+            <span class="px-2.5 py-1 rounded-full" style="background: var(--chip)">BMR <span class="num" x-text="fmt(obPreview.bmr)"></span></span>
+            <span class="px-2.5 py-1 rounded-full" style="background: var(--chip)">TDEE <span class="num" x-text="fmt(obPreview.tdee)"></span></span>
+            <span class="px-2.5 py-1 rounded-full" style="background: var(--chip)" x-text="goals[ob.goal]?.label"></span>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5 mt-5">
+            <div class="card-in p-3">
+              <div class="text-[11px] font-bold" style="color: var(--blue)">Белки</div>
+              <div class="text-[20px] font-extrabold num mt-0.5" x-text="obPreview.target_protein + ' г'"></div>
+            </div>
+            <div class="card-in p-3">
+              <div class="text-[11px] font-bold" style="color: var(--amber)">Жиры</div>
+              <div class="text-[20px] font-extrabold num mt-0.5" x-text="obPreview.target_fat + ' г'"></div>
+            </div>
+            <div class="card-in p-3">
+              <div class="text-[11px] font-bold" style="color: var(--green)">Углеводы</div>
+              <div class="text-[20px] font-extrabold num mt-0.5" x-text="obPreview.target_carbs + ' г'"></div>
+            </div>
+          </div>
+          <div class="card-in mt-2.5 p-3 flex items-center justify-between">
+            <span class="text-[13px] font-semibold flex items-center gap-2"><span>💧</span> Норма воды</span>
+            <span class="text-[14px] font-bold num" x-text="(obPreview.water_goal_ml / 1000).toFixed(1).replace('.', ',') + ' л'"></span>
+          </div>
+          <p class="text-[11.5px] text-[var(--muted)] mt-3" x-text="obPreview.formula + ' · белок ' + String(obPreview.protein_per_kg).replace('.', ',') + ' г/кг'"></p>
+        </div>
+
+        <div class="flex-1"></div>
+        <button class="btn-primary w-full py-4 text-[16px] press mt-6 flex items-center justify-center gap-2" :disabled="obSaving" @click="finishOnboarding()">
+          <svg x-show="obSaving" class="spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+          <span x-text="obSaving ? 'Сохраняем…' : 'Открыть дневник'"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= MAIN APP ======================= -->
+  <template x-if="!loading && diary && !showOnboarding && !fatalError">
+  <div>
+    <div class="mx-auto w-full max-w-[480px] px-4 pb-36" style="padding-top: calc(env(safe-area-inset-top) + 14px)">
+
+      <!-- ===== HEADER ===== -->
+      <header class="flex items-center justify-between gap-3 mb-4">
+        <div class="min-w-0">
+          <div class="text-[12.5px] font-semibold text-[var(--muted)]" x-text="greeting()"></div>
+          <h1 class="text-[24px] font-extrabold tracking-tight leading-tight truncate mt-0.5">Привет, <span x-text="diary.profile.first_name"></span> 👋</h1>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button @click="openStreak()" class="press flex items-center gap-1.5 pl-2.5 pr-3 py-1.5 rounded-full" :style="streakStyle()" aria-label="Серия дней">
+            <span class="leading-none" :style="`font-size:${streakFlameSize()}px`">🔥</span>
+            <span class="num text-[14px] font-extrabold" x-text="diary.streak.current"></span>
+          </button>
+          <button @click="toggleTheme()" class="press w-10 h-10 rounded-full grid place-items-center" style="background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow)" aria-label="Сменить тему">
+            <svg x-show="!dark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+            <svg x-show="dark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- ===== WEEK CALENDAR ===== -->
+      <section class="card p-3 mb-4">
+        <div class="flex items-center justify-between mb-1.5">
+          <button @click="shiftWeek(-1)" class="press w-8 h-8 rounded-full grid place-items-center" style="background: var(--chip)" aria-label="Предыдущая неделя">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <button @click="goToday()" class="press flex items-center gap-2 px-3 py-1.5 rounded-full">
+            <span class="text-[13.5px] font-bold" x-text="weekTitle()"></span>
+            <span x-show="date !== diary.today" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full" style="background: rgba(255,107,61,.14); color: var(--coral)">К сегодня</span>
+          </button>
+          <button @click="shiftWeek(1)" :disabled="!diary.week.can_next" class="press w-8 h-8 rounded-full grid place-items-center disabled:opacity-25" style="background: var(--chip)" aria-label="Следующая неделя">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+        <div class="grid grid-cols-7 gap-1">
+          <template x-for="d in diary.week.days" :key="d.date">
+            <button @click="selectDate(d.date)" class="press relative flex flex-col items-center gap-0.5 pt-1.5 pb-2 rounded-2xl"
+                    :class="d.date === date ? 'text-white' : (d.is_future ? 'opacity-35' : '')"
+                    :style="d.date === date ? 'background: linear-gradient(150deg,#FF854F,#FF5A2A); box-shadow: 0 10px 20px -10px rgba(255,107,61,.75)' : ''">
+              <span class="text-[10px] font-bold uppercase tracking-wide" :class="d.date === date ? 'text-white/85' : (d.is_today ? 'text-[var(--coral)]' : 'text-[var(--muted)]')" x-text="d.weekday"></span>
+              <span class="w-8 h-8 grid place-items-center rounded-full text-[14.5px] font-bold num"
+                    :style="d.date === date ? '' : (d.is_today ? 'box-shadow: inset 0 0 0 1.5px var(--coral)' : '')" x-text="d.day"></span>
+              <span class="w-1.5 h-1.5 rounded-full" :style="statusDotStyle(d)"></span>
+            </button>
+          </template>
+        </div>
+        <div class="flex items-center justify-center gap-3.5 mt-2 text-[10.5px] font-semibold text-[var(--muted)]">
+          <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full" style="background:#65A30D"></span>в норме</span>
+          <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full" style="background:#FF6B3D"></span>перебор</span>
+          <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full" style="background:#3B82F6"></span>записано</span>
+        </div>
+      </section>
+
+      <!-- ======================= TAB: DIARY ======================= -->
+      <div x-show="tab === 'diary'" class="space-y-4">
+
+        <div class="flex items-center justify-between px-1 -mb-1">
+          <div class="text-[13px] font-bold text-[var(--text2)]" x-text="dateTitle()"></div>
+          <div class="text-[12px] font-semibold text-[var(--muted)] num" x-text="diary.totals.calories > 0 ? ('записей: ' + totalItemsCount()) : ''"></div>
+        </div>
+
+        <!-- HERO CARD -->
+        <section class="card relative overflow-hidden p-5 rise">
+          <div class="absolute inset-x-0 top-0 h-44 pointer-events-none" style="background: radial-gradient(65% 100% at 50% 0%, rgba(255,107,61,.13), transparent 72%)"></div>
+
+          <div class="relative mx-auto w-[236px] h-[236px]">
+            <svg viewBox="0 0 236 236" class="w-full h-full -rotate-90">
+              <defs>
+                <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9A62"/><stop offset="1" stop-color="#FF5A2A"/></linearGradient>
+                <linearGradient id="ringGradOver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF5A2A"/><stop offset="1" stop-color="#EF4444"/></linearGradient>
+                <linearGradient id="ringGradDone" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D9F99D"/><stop offset="1" stop-color="#84CC16"/></linearGradient>
+              </defs>
+              <circle cx="118" cy="118" r="96" fill="none" stroke="var(--ring-track)" stroke-width="15"/>
+              <circle cx="118" cy="118" r="96" fill="none" :stroke="ringStroke()" stroke-width="15" stroke-linecap="round"
+                      :stroke-dasharray="ringC" :stroke-dashoffset="ringOffset()" class="ring-prog" style="filter: drop-shadow(0 8px 16px rgba(255,107,61,.28))"/>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-7">
+              <div class="sec-title" x-text="heroOver() ? 'Перебор' : 'Осталось'"></div>
+              <div class="text-[50px] leading-none font-extrabold num tracking-tight mt-1.5" :style="heroOver() ? 'color: var(--coral)' : ''" x-text="fmt(Math.abs(diary.remaining_calories))"></div>
+              <div class="text-[13px] font-semibold text-[var(--text2)] mt-1">ккал</div>
+              <div class="mt-2.5 text-[12px] font-semibold text-[var(--text2)] px-3 py-1 rounded-full whitespace-nowrap" style="background: var(--card2)">
+                Съедено <span class="num font-bold text-[var(--text)]" x-text="fmt(diary.totals.calories)"></span> из <span class="num font-bold text-[var(--text)]" x-text="fmt(diary.targets.calories)"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- macros -->
+          <div class="mt-4 space-y-3.5">
+            <template x-for="m in macroRows" :key="m.key">
+              <div>
+                <div class="flex items-baseline justify-between mb-1.5 gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-2 h-2 rounded-full shrink-0" :style="`background:${m.color}`"></span>
+                    <span class="text-[13px] font-bold" x-text="m.name"></span>
+                    <span class="text-[11px] font-semibold text-[var(--muted)] num" x-text="m.pct + '%'"></span>
+                  </div>
+                  <div class="text-[13px] font-bold num whitespace-nowrap">
+                    <span x-text="fmt(m.value)"></span><span class="text-[var(--muted)] font-semibold"> / <span x-text="fmt(m.target)"></span> г</span>
+                  </div>
+                </div>
+                <div class="h-2.5 rounded-full overflow-hidden" style="background: var(--ring-track)">
+                  <div class="h-full rounded-full bar-anim" :style="`width:${anim ? m.pct : 0}%; background:${m.over ? 'var(--coral)' : m.color}`"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <!-- nutrition score -->
+          <button @click="openScore()" class="press w-full mt-5 flex items-center gap-3 rounded-2xl p-3 text-left" style="background: var(--card2)">
+            <div class="relative w-[46px] h-[46px] shrink-0">
+              <svg viewBox="0 0 46 46" class="w-full h-full -rotate-90">
+                <circle cx="23" cy="23" r="18.5" fill="none" stroke="var(--ring-track)" stroke-width="5"/>
+                <circle cx="23" cy="23" r="18.5" fill="none" :stroke="scoreColor()" stroke-width="5" stroke-linecap="round"
+                        :stroke-dasharray="scoreC" :stroke-dashoffset="scoreOffset()" class="ring-prog"/>
+              </svg>
+              <div class="absolute inset-0 grid place-items-center text-[13px] font-extrabold num" x-text="diary.nutrition_score.score || '—'"></div>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-[13.5px] font-bold">Индекс питания</span>
+                <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full" :style="scoreBadgeStyle()" x-text="diary.nutrition_score.label"></span>
+              </div>
+              <div class="text-[12px] text-[var(--text2)] truncate mt-0.5" x-text="diary.nutrition_score.hint"></div>
+            </div>
+            <svg class="shrink-0 text-[var(--muted)]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </section>
+
+        <!-- MEALS -->
+        <section class="space-y-3">
+          <template x-for="(m, mi) in diary.meals" :key="m.key">
+            <div class="card overflow-hidden rise" :style="`animation-delay:${60 + mi * 55}ms`">
+              <button @click="toggleMeal(m.key)" class="w-full flex items-center gap-3 p-4 text-left">
+                <div class="w-11 h-11 rounded-2xl grid place-items-center text-[20px] shrink-0" style="background: var(--card2)" x-text="m.emoji"></div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-[15.5px] font-bold leading-tight" x-text="m.title"></div>
+                  <div class="text-[12px] text-[var(--text2)] mt-0.5 truncate" x-text="m.items.length ? mealSubtitle(m) : m.hint"></div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="text-[15.5px] font-extrabold num leading-tight" x-text="fmt(m.totals.calories)"></div>
+                  <div class="text-[10.5px] font-semibold text-[var(--muted)]">ккал</div>
+                </div>
+                <svg class="rot shrink-0 text-[var(--muted)]" :class="{'open': expanded[m.key]}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+              <div class="meal-collapse" :class="{'open': expanded[m.key]}">
+                <div>
+                  <div class="px-3.5 pb-3.5 space-y-2">
+                    <template x-for="item in m.items" :key="item.id">
+                      <div class="swipe-wrap">
+                        <button class="swipe-del" @click="deleteItem(item)" aria-label="Удалить запись">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+                          <span>Удалить</span>
+                        </button>
+                        <div class="swipe-inner flex items-center gap-3 p-3" :class="{'dragging': dragId === item.id}" :style="swipeStyle(item)"
+                             @touchstart="swipeStart($event, item)" @touchmove="swipeMove($event, item)" @touchend="swipeEnd(item)" @touchcancel="swipeEnd(item)"
+                             @click="onRowClick(item)">
+                          <div class="w-9 h-9 rounded-xl grid place-items-center text-[16px] shrink-0" style="background: var(--card3)" x-text="itemEmoji(item)"></div>
+                          <div class="flex-1 min-w-0">
+                            <div class="text-[13.5px] font-bold leading-snug truncate" x-text="item.name"></div>
+                            <div class="text-[11.5px] text-[var(--text2)] num mt-0.5 truncate" x-text="itemMeta(item)"></div>
+                          </div>
+                          <div class="text-right shrink-0">
+                            <div class="text-[14px] font-extrabold num" x-text="fmt(item.calories)"></div>
+                            <div class="text-[10.5px] font-semibold text-[var(--muted)]">ккал</div>
+                          </div>
+                        </div>
+                      </div>
+                    </template>
+                    <div x-show="m.items.length" class="flex items-center justify-between px-2 pt-0.5 text-[12px] font-semibold text-[var(--text2)]">
+                      <span>Итого за приём</span>
+                      <span class="num">Б <span x-text="fmt(m.totals.protein)"></span> · Ж <span x-text="fmt(m.totals.fat)"></span> · У <span x-text="fmt(m.totals.carbs)"></span></span>
+                    </div>
+                    <button class="dash-btn w-full py-3 flex items-center justify-center gap-1.5 press" @click="openAdd(m.key)">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                      Добавить
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+        </section>
+
+        <!-- WATER -->
+        <section class="card p-4 flex items-center gap-4 rise">
+          <div class="glass" :class="{'splash': waterSplash}">
+            <div class="glass-fill" :style="`height:${anim ? waterPct() : 0}%`"></div>
+            <div class="glass-shine"></div>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-[15px] font-bold">Вода</div>
+              <div class="text-[12px] font-semibold text-[var(--text2)] num whitespace-nowrap"><span x-text="fmt(diary.water.total_ml)"></span> / <span x-text="fmt(diary.water.goal_ml)"></span> мл</div>
+            </div>
+            <div class="h-2 rounded-full mt-2 overflow-hidden" style="background: var(--ring-track)">
+              <div class="h-full rounded-full bar-anim" :style="`width:${anim ? waterPct() : 0}%; background: linear-gradient(90deg,#60C8FF,#2F80ED)`"></div>
+            </div>
+            <div class="text-[12px] text-[var(--text2)] mt-1.5" x-text="waterHint()"></div>
+            <div class="flex items-center gap-2 mt-3">
+              <button class="btn-primary flex-1 py-2.5 text-[13.5px] press flex items-center justify-center gap-1.5" @click="addWater()">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                +250 мл
+              </button>
+              <button class="press w-10 h-10 rounded-2xl grid place-items-center shrink-0" style="background: var(--chip)" :class="{'opacity-35': diary.water.total_ml <= 0}" :disabled="diary.water.total_ml <= 0" @click="undoWater()" aria-label="Убрать 250 мл">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- WEIGHT -->
+        <section class="card p-4 rise">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 text-[15px] font-bold"><span>⚖️</span> Вес</div>
+              <div class="flex items-baseline flex-wrap gap-x-2 gap-y-1 mt-1.5">
+                <span class="text-[28px] leading-none font-extrabold num tracking-tight" x-text="diary.weight.current != null ? fmtWeight(diary.weight.current) : '—'"></span>
+                <span class="text-[13px] font-semibold text-[var(--text2)]">кг</span>
+                <span x-show="weightDelta()" class="text-[11.5px] font-bold px-2 py-0.5 rounded-full num" :style="weightDeltaStyle()" x-text="weightDeltaLabel()"></span>
+              </div>
+              <div class="text-[12px] text-[var(--text2)] mt-1.5" x-text="weightHint()"></div>
+            </div>
+            <button class="btn-ghost px-3.5 py-2 text-[12.5px] press flex items-center gap-1.5 shrink-0 mt-0.5" @click="openWeight()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              <span x-text="diary.weight.today_logged ? 'Изменить' : 'Записать'"></span>
+            </button>
+          </div>
+          <div class="mt-3 relative">
+            <div class="grid grid-cols-7" x-show="!miniWeight().empty">
+              <div class="col-span-7">
+                <svg viewBox="0 0 300 78" class="w-full block" style="aspect-ratio: 300 / 78">
+                  <defs><linearGradient id="wMiniG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6B3D" stop-opacity=".28"/><stop offset="1" stop-color="#FF6B3D" stop-opacity="0"/></linearGradient></defs>
+                  <path x-show="miniWeight().guide" :d="miniWeight().guide" fill="none" stroke="var(--border2)" stroke-width="1.6" stroke-dasharray="2 6" stroke-linecap="round"/>
+                  <path x-show="miniWeight().area" :d="miniWeight().area" fill="url(#wMiniG)" stroke="none"/>
+                  <path x-show="miniWeight().path" :d="miniWeight().path" fill="none" stroke="#FF6B3D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  <g x-html="miniWeight().dots"></g>
+                </svg>
+              </div>
+            </div>
+            <div class="grid grid-cols-7 mt-1">
+              <template x-for="h in diary.weight.history" :key="h.date">
+                <div class="text-center text-[10.5px] font-bold" :class="h.is_today ? 'text-[var(--coral)]' : 'text-[var(--muted)]'" x-text="h.label"></div>
+              </template>
+            </div>
+            <div x-show="miniWeight().empty" class="h-[70px] grid place-items-center text-[12px] font-semibold text-[var(--muted)]">Запишите вес, чтобы видеть динамику</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ======================= TAB: STATS ======================= -->
+      <div x-show="tab === 'stats'" class="space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h2 class="text-[22px] font-extrabold tracking-tight leading-tight">Статистика</h2>
+            <div class="text-[12px] font-semibold text-[var(--muted)] mt-0.5" x-text="statsRangeLabel()"></div>
+          </div>
+          <div class="seg w-[168px] shrink-0">
+            <button :class="{'on': statsPeriod === 'week'}" @click="setStatsPeriod('week')">Неделя</button>
+            <button :class="{'on': statsPeriod === 'month'}" @click="setStatsPeriod('month')">Месяц</button>
+          </div>
+        </div>
+
+        <!-- skeleton -->
+        <div x-show="!stats" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="card p-4 h-[98px]"><div class="skeleton h-3 w-16"></div><div class="skeleton h-7 w-24 mt-3"></div><div class="skeleton h-2.5 w-20 mt-2"></div></div>
+            <div class="card p-4 h-[98px]"><div class="skeleton h-3 w-16"></div><div class="skeleton h-7 w-24 mt-3"></div><div class="skeleton h-2.5 w-20 mt-2"></div></div>
+            <div class="card p-4 h-[98px]"><div class="skeleton h-3 w-16"></div><div class="skeleton h-7 w-24 mt-3"></div><div class="skeleton h-2.5 w-20 mt-2"></div></div>
+            <div class="card p-4 h-[98px]"><div class="skeleton h-3 w-16"></div><div class="skeleton h-7 w-24 mt-3"></div><div class="skeleton h-2.5 w-20 mt-2"></div></div>
+          </div>
+          <div class="card p-4"><div class="skeleton h-4 w-36"></div><div class="skeleton h-[170px] w-full mt-4"></div></div>
+          <div class="card p-4"><div class="skeleton h-4 w-36"></div><div class="skeleton h-[120px] w-full mt-4"></div></div>
+        </div>
+
+        <div x-show="stats" :class="{'opacity-50 pointer-events-none': statsLoading}" class="space-y-4 transition-opacity duration-200">
+          <template x-if="stats">
+            <div class="space-y-4">
+
+              <!-- summary -->
+              <div class="grid grid-cols-2 gap-3">
+                <div class="card p-4 rise">
+                  <div class="text-[11.5px] font-bold text-[var(--muted)]">Средние калории</div>
+                  <div class="text-[25px] leading-tight font-extrabold num mt-1.5" x-text="fmt(stats.summary.avg_calories)"></div>
+                  <div class="text-[11.5px] font-semibold text-[var(--text2)] mt-1 flex items-center gap-1.5 flex-wrap">
+                    <span>ккал / день</span>
+                    <span x-show="stats.summary.days_logged > 0" class="px-1.5 py-0.5 rounded-full text-[10.5px] font-bold num" :style="avgBadgeStyle(stats.summary.avg_calories, stats.targets.calories)" x-text="kcalPctLabel()"></span>
+                  </div>
+                </div>
+                <div class="card p-4 rise" style="animation-delay:50ms">
+                  <div class="text-[11.5px] font-bold text-[var(--muted)]">Дней в норме</div>
+                  <div class="text-[25px] leading-tight font-extrabold num mt-1.5"><span x-text="stats.summary.days_on_target"></span><span class="text-[15px] font-bold text-[var(--muted)]"> / <span x-text="stats.summary.days_logged"></span></span></div>
+                  <div class="text-[11.5px] font-semibold text-[var(--text2)] mt-1">записей · переборов: <span class="num" x-text="stats.summary.days_over"></span></div>
+                </div>
+                <div class="card p-4 rise" style="animation-delay:100ms">
+                  <div class="text-[11.5px] font-bold text-[var(--muted)]">Средний белок</div>
+                  <div class="text-[25px] leading-tight font-extrabold num mt-1.5" style="color: var(--blue)"><span x-text="fmt(stats.summary.avg_protein)"></span><span class="text-[13px] font-bold text-[var(--text2)]"> г</span></div>
+                  <div class="text-[11.5px] font-semibold text-[var(--text2)] mt-1">цель <span class="num" x-text="stats.targets.protein"></span> г · <span class="num" x-text="stats.summary.days_logged ? Math.round(stats.summary.avg_protein / (stats.targets.protein || 1) * 100) : 0"></span>%</div>
+                </div>
+                <div class="card p-4 rise" style="animation-delay:150ms">
+                  <div class="text-[11.5px] font-bold text-[var(--muted)]">Динамика веса</div>
+                  <div class="text-[25px] leading-tight font-extrabold num mt-1.5" :style="weightChangeColor()" x-text="weightChangeLabel()"></div>
+                  <div class="text-[11.5px] font-semibold text-[var(--text2)] mt-1">сейчас <span class="num" x-text="stats.summary.weight_latest != null ? fmtWeight(stats.summary.weight_latest) + ' кг' : '—'"></span></div>
+                </div>
+              </div>
+
+              <!-- calories chart -->
+              <section class="card p-4">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-[15px] font-bold">Калории по дням</div>
+                    <div class="text-[12px] text-[var(--text2)] mt-0.5">Нажмите на столбец — покажем детали дня</div>
+                  </div>
+                  <span class="source-badge shrink-0" style="background: rgba(255,107,61,.12); color: var(--coral)">цель <span class="num" x-text="fmt(stats.targets.calories)"></span></span>
+                </div>
+
+                <div class="relative mt-5 pl-[34px]">
+                  <div class="relative h-[150px]">
+                    <!-- grid + y ticks -->
+                    <template x-for="t in calChart().ticks" :key="t.pct">
+                      <div class="absolute left-[-34px] right-0 flex items-center pointer-events-none" :style="`bottom:${t.pct}%`">
+                        <span class="w-[30px] pr-1 text-right text-[10px] font-semibold text-[var(--muted)] num leading-none" x-text="t.label"></span>
+                        <div class="flex-1 border-t" :style="t.pct === 0 ? 'border-color: var(--border2)' : 'border-color: var(--border); border-style: dashed'"></div>
+                      </div>
+                    </template>
+                    <!-- target line -->
+                    <div class="absolute left-[-34px] right-0 flex items-center pointer-events-none z-[2]" :style="`bottom:${calChart().targetPct}%`">
+                      <span class="w-[30px]"></span>
+                      <div class="flex-1 border-t-2 border-dashed" style="border-color: rgba(255,107,61,.7)"></div>
+                    </div>
+                    <!-- bars -->
+                    <div class="absolute inset-0 flex items-end gap-[3px]">
+                      <template x-for="b in calChart().bars" :key="b.date">
+                        <button class="relative flex-1 h-full flex items-end justify-center" @click="selectBar(b)" :aria-label="b.date + ': ' + b.calories + ' ккал'">
+                          <div class="cal-col rounded-t-[7px] rounded-b-[3px]" :style="b.style"></div>
+                        </button>
+                      </template>
+                    </div>
+                  </div>
+                  <!-- x labels -->
+                  <div class="flex gap-[3px] mt-1.5 h-[14px]">
+                    <template x-for="b in calChart().bars" :key="b.date">
+                      <div class="flex-1 text-center text-[10px] font-bold num leading-none truncate" :class="statsSelected === b.date ? 'text-[var(--coral)]' : 'text-[var(--muted)]'" x-text="b.label"></div>
+                    </template>
+                  </div>
+                </div>
+
+                <!-- selected day details -->
+                <div class="card-in p-3 mt-3 min-h-[60px] flex items-center justify-between gap-3">
+                  <template x-if="selectedDay()">
+                    <div class="min-w-0">
+                      <div class="text-[12.5px] font-bold truncate" x-text="selectedDayTitle()"></div>
+                      <div class="text-[11.5px] text-[var(--text2)] num mt-0.5" x-text="selectedDay().has_logs ? ('Б ' + fmt(selectedDay().protein) + ' · Ж ' + fmt(selectedDay().fat) + ' · У ' + fmt(selectedDay().carbs) + ' г') : 'Нет записей о питании'"></div>
+                    </div>
+                  </template>
+                  <template x-if="selectedDay()">
+                    <div class="text-right shrink-0">
+                      <div class="text-[16px] font-extrabold num" x-text="fmt(selectedDay().calories) + ' ккал'"></div>
+                      <div class="text-[10.5px] font-bold" :style="`color:${statusColor(selectedDay().status)}`" x-text="statusLabel(selectedDay().status)"></div>
+                    </div>
+                  </template>
+                  <div x-show="!selectedDay()" class="text-[12px] font-semibold text-[var(--muted)]">Выберите день на графике</div>
+                </div>
+              </section>
+
+              <!-- macros -->
+              <section class="card p-4">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <div class="text-[15px] font-bold">Баланс БЖУ</div>
+                    <div class="text-[12px] text-[var(--text2)] mt-0.5">Средние значения за день в сравнении с целью</div>
+                  </div>
+                </div>
+                <template x-if="stats.summary.days_logged > 0">
+                  <div>
+                    <div class="flex h-3 rounded-full overflow-hidden gap-[2px] mt-4">
+                      <div class="bar-anim" :style="`width:${statsMacros().pShare}%; background:#3B82F6`"></div>
+                      <div class="bar-anim" :style="`width:${statsMacros().fShare}%; background:#F59E0B`"></div>
+                      <div class="bar-anim" :style="`width:${statsMacros().cShare}%; background:#10B981`"></div>
+                    </div>
+                    <div class="flex items-center justify-between mt-2 text-[11px] font-semibold text-[var(--text2)] num">
+                      <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:#3B82F6"></span>Белки <span x-text="statsMacros().pShare + '%'"></span></span>
+                      <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:#F59E0B"></span>Жиры <span x-text="statsMacros().fShare + '%'"></span></span>
+                      <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:#10B981"></span>Углеводы <span x-text="statsMacros().cShare + '%'"></span></span>
+                    </div>
+                    <div class="mt-4 space-y-3.5">
+                      <template x-for="m in statsMacroRows()" :key="m.key">
+                        <div>
+                          <div class="flex items-baseline justify-between mb-1.5 gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                              <span class="w-2 h-2 rounded-full shrink-0" :style="`background:${m.color}`"></span>
+                              <span class="text-[13px] font-bold" x-text="m.name"></span>
+                              <span class="text-[11px] font-semibold text-[var(--muted)] num" x-text="'среднее ' + m.pct + '% от цели'"></span>
+                            </div>
+                            <div class="text-[13px] font-bold num whitespace-nowrap"><span x-text="fmt(m.value)"></span><span class="text-[var(--muted)] font-semibold"> / <span x-text="fmt(m.target)"></span> г</span></div>
+                          </div>
+                          <div class="h-2.5 rounded-full overflow-hidden" style="background: var(--ring-track)">
+                            <div class="h-full rounded-full bar-anim" :style="`width:${m.pct}%; background:${m.color}`"></div>
+                          </div>
+                        </div>
+                      </template>
+                    </div>
+                    <div class="text-[11.5px] text-[var(--muted)] mt-3.5">Идеальное распределение калорий по цели: <span class="num" x-text="statsMacros().ideal"></span></div>
+                  </div>
+                </template>
+                <div x-show="stats.summary.days_logged === 0" class="text-[13px] text-[var(--text2)] py-5 text-center">Добавьте блюда в дневник — здесь появится разбор БЖУ.</div>
+              </section>
+
+              <!-- water & weight -->
+              <section class="card p-4">
+                <div class="text-[15px] font-bold">Вода и вес</div>
+                <div class="grid grid-cols-2 gap-3 mt-3">
+                  <div class="card-in p-3.5">
+                    <div class="text-[11px] font-bold text-[var(--muted)]">Среднее воды в день</div>
+                    <div class="text-[22px] leading-tight font-extrabold num mt-1"><span x-text="waterLiters(stats.summary.avg_water_ml)"></span> <span class="text-[12px] font-semibold text-[var(--text2)]">л</span></div>
+                    <div class="h-2 rounded-full overflow-hidden mt-2.5" style="background: var(--ring-track)">
+                      <div class="h-full rounded-full bar-anim" :style="`width:${waterAvgPct()}%; background: linear-gradient(90deg,#60C8FF,#2F80ED)`"></div>
+                    </div>
+                    <div class="text-[11px] font-semibold text-[var(--text2)] mt-1.5">цель <span class="num" x-text="waterLiters(stats.targets.water_goal_ml)"></span> л</div>
+                  </div>
+                  <div class="card-in p-3.5">
+                    <div class="text-[11px] font-bold text-[var(--muted)]">Записей веса</div>
+                    <div class="text-[22px] leading-tight font-extrabold num mt-1" x-text="stats.weight_logs.length"></div>
+                    <div class="text-[11px] font-semibold text-[var(--text2)] mt-2 leading-snug" x-text="stats.weight_logs.length >= 2 ? 'изменение ' + weightChangeLabel() + ' за период' : 'записывайте вес регулярно'"></div>
+                  </div>
+                </div>
+                <div x-show="statsWeightChart().count > 0" class="mt-4">
+                  <div class="text-[12px] font-bold text-[var(--text2)] mb-1.5">График веса</div>
+                  <svg viewBox="0 0 320 108" class="w-full block" style="aspect-ratio: 320 / 108">
+                    <defs><linearGradient id="wStatsG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6B3D" stop-opacity=".26"/><stop offset="1" stop-color="#FF6B3D" stop-opacity="0"/></linearGradient></defs>
+                    <path x-show="statsWeightChart().area" :d="statsWeightChart().area" fill="url(#wStatsG)" stroke="none"/>
+                    <path x-show="statsWeightChart().path" :d="statsWeightChart().path" fill="none" stroke="#FF6B3D" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <g x-html="statsWeightChart().dots"></g>
+                    <g x-html="statsWeightChart().labels"></g>
+                  </svg>
+                </div>
+                <div x-show="statsWeightChart().count === 0" class="mt-4 text-[12.5px] text-[var(--text2)] text-center py-2">Записывайте вес в дневнике — появится график динамики.</div>
+              </section>
+
+              <div x-show="stats.summary.days_logged === 0" class="card p-5 text-center">
+                <div class="text-3xl mb-2">📊</div>
+                <div class="text-[15px] font-bold">Пока нет данных за этот период</div>
+                <div class="text-[13px] text-[var(--text2)] mt-1">Записывайте приёмы пищи — графики и средние значения появятся автоматически.</div>
+                <button class="btn-primary px-5 py-3 mt-4 text-[14px] press" @click="openTab('diary')">Перейти в дневник</button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- ======================= TAB: PROFILE ======================= -->
+      <div x-show="tab === 'profile'" class="space-y-4">
+        <h2 class="text-[22px] font-extrabold tracking-tight leading-tight px-1">Профиль</h2>
+
+        <!-- user card -->
+        <section class="card p-5 relative overflow-hidden rise">
+          <div class="absolute inset-x-0 top-0 h-28 pointer-events-none" style="background: radial-gradient(60% 100% at 15% 0%, rgba(255,107,61,.14), transparent 70%)"></div>
+          <div class="relative flex items-center gap-4">
+            <template x-if="diary.profile.photo_url">
+              <img :src="diary.profile.photo_url" alt="" class="w-[62px] h-[62px] rounded-full object-cover shrink-0" style="box-shadow: 0 0 0 3px var(--card), 0 0 0 5px rgba(255,107,61,.45)">
+            </template>
+            <template x-if="!diary.profile.photo_url">
+              <div class="w-[62px] h-[62px] rounded-full grid place-items-center text-[22px] font-extrabold text-white shrink-0" style="background: linear-gradient(135deg,#FF854F,#FF5A2A); box-shadow: 0 12px 24px -10px rgba(255,107,61,.65)" x-text="profileInitials()"></div>
+            </template>
+            <div class="flex-1 min-w-0">
+              <div class="text-[19px] font-extrabold tracking-tight truncate" x-text="diary.profile.first_name"></div>
+              <div class="text-[12.5px] text-[var(--text2)] truncate" x-text="diary.profile.username ? '@' + diary.profile.username : 'Демо-профиль'"></div>
+              <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                <span class="step-pill" x-text="(goals[diary.profile.goal]?.emoji || '🎯') + ' ' + (goals[diary.profile.goal]?.label || 'Цель не выбрана')"></span>
+                <span class="step-pill">🔥 серия <span class="num" x-text="diary.streak.current"></span></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- targets -->
+        <section class="card p-4 rise" style="animation-delay:50ms">
+          <div class="flex items-center justify-between mb-3">
+            <div class="text-[15px] font-bold">Моя норма КБЖУ</div>
+            <span class="source-badge" style="background: rgba(200,245,63,.28); color: var(--lime-ink)">в день</span>
+          </div>
+          <div class="grid grid-cols-4 gap-2">
+            <div class="card-in p-2.5 text-center">
+              <div class="text-[15px] leading-none mt-1">🔥</div>
+              <div class="text-[15px] font-extrabold num mt-1.5" x-text="fmt(diary.targets.calories)"></div>
+              <div class="text-[10.5px] font-semibold text-[var(--muted)] mt-0.5">ккал</div>
+            </div>
+            <div class="card-in p-2.5 text-center">
+              <div class="w-2 h-2 rounded-full mx-auto mt-[9px] mb-[7px]" style="background: var(--blue)"></div>
+              <div class="text-[15px] font-extrabold num leading-tight" x-text="diary.targets.protein + ' г'"></div>
+              <div class="text-[10.5px] font-semibold text-[var(--muted)] mt-1">белки</div>
+            </div>
+            <div class="card-in p-2.5 text-center">
+              <div class="w-2 h-2 rounded-full mx-auto mt-[9px] mb-[7px]" style="background: var(--amber)"></div>
+              <div class="text-[15px] font-extrabold num leading-tight" x-text="diary.targets.fat + ' г'"></div>
+              <div class="text-[10.5px] font-semibold text-[var(--muted)] mt-1">жиры</div>
+            </div>
+            <div class="card-in p-2.5 text-center">
+              <div class="w-2 h-2 rounded-full mx-auto mt-[9px] mb-[7px]" style="background: var(--green)"></div>
+              <div class="text-[15px] font-extrabold num leading-tight" x-text="diary.targets.carbs + ' г'"></div>
+              <div class="text-[10.5px] font-semibold text-[var(--muted)] mt-1">углеводы</div>
+            </div>
+          </div>
+          <div class="card-in mt-2.5 p-3 flex items-center justify-between">
+            <span class="text-[13px] font-semibold flex items-center gap-2">💧 Норма воды</span>
+            <span class="text-[13.5px] font-bold num" x-text="waterLiters(diary.water.goal_ml) + ' л'"></span>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 mt-3">
+            <button class="btn-primary py-3 text-[13.5px] press flex items-center justify-center gap-1.5" @click="openCalc('profile')">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+              Пересчитать
+            </button>
+            <button class="btn-ghost py-3 text-[13.5px] press flex items-center justify-center gap-1.5" @click="openTargets()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              Вручную
+            </button>
+          </div>
+        </section>
+
+        <!-- parameters -->
+        <section class="card p-4 rise" style="animation-delay:100ms">
+          <div class="flex items-center justify-between mb-1">
+            <div class="text-[15px] font-bold">Параметры расчёта</div>
+            <button class="press text-[12px] font-bold px-3 py-1.5 rounded-full" style="background: rgba(255,107,61,.12); color: var(--coral)" @click="openCalc('profile')">Изменить</button>
+          </div>
+          <div class="divide-y" style="border-color: var(--border)">
+            <div class="flex items-center justify-between py-2.5 text-[13.5px]"><span class="text-[var(--text2)] font-medium">Пол</span><span class="font-bold" x-text="sexLabel(diary.profile.sex)"></span></div>
+            <div class="flex items-center justify-between py-2.5 text-[13.5px]"><span class="text-[var(--text2)] font-medium">Возраст</span><span class="font-bold num" x-text="diary.profile.age + ' ' + plural(diary.profile.age, ['год', 'года', 'лет'])"></span></div>
+            <div class="flex items-center justify-between py-2.5 text-[13.5px]"><span class="text-[var(--text2)] font-medium">Рост</span><span class="font-bold num" x-text="diary.profile.height_cm + ' см'"></span></div>
+            <div class="flex items-center justify-between py-2.5 text-[13.5px]"><span class="text-[var(--text2)] font-medium">Вес</span><span class="font-bold num" x-text="diary.profile.weight_kg != null ? fmtWeight(diary.profile.weight_kg) + ' кг' : '—'"></span></div>
+            <div class="flex items-center justify-between py-2.5 text-[13.5px]"><span class="text-[var(--text2)] font-medium">Активность</span><span class="font-bold text-right" x-text="activityLabels()[diary.profile.activity_level] || '—'"></span></div>
+            <div class="flex items-center justify-between py-2.5 text-[13.5px]"><span class="text-[var(--text2)] font-medium">Цель</span><span class="font-bold" x-text="goals[diary.profile.goal]?.label || '—'"></span></div>
+          </div>
+          <div class="card-in mt-2 p-3 text-[12px] text-[var(--text2)] leading-relaxed">
+            <span class="font-bold text-[var(--text)]">Миффлин-Сан Жеор:</span> базовый обмен
+            <span class="font-bold text-[var(--text)] num" x-text="fmt(diary.profile.bmr || 0)"></span> ккал × активность
+            <span class="num" x-text="'×' + (activityLevels[diary.profile.activity_level]?.factor || 1)"></span> =
+            <span class="font-bold text-[var(--text)] num" x-text="fmt(diary.profile.tdee || 0)"></span> ккал, затем корректировка на цель
+            (<span class="num" x-text="profileAdjustLabel()"></span>).
+          </div>
+        </section>
+
+        <!-- AI status -->
+        <section class="card p-4 rise" style="animation-delay:150ms">
+          <div class="flex items-start gap-3">
+            <div class="w-11 h-11 rounded-2xl grid place-items-center text-[20px] shrink-0" style="background: rgba(255,107,61,.12)">✨</div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-[15px] font-bold">AI-разбор еды</div>
+                <span class="source-badge shrink-0" :style="diary.ai.available ? 'background: rgba(132,204,22,.18); color: var(--lime-ink)' : 'background: var(--chip); color: var(--text2)'" x-text="diary.ai.available ? 'Активен' : (diary.ai.configured ? 'Недоступен' : 'Локальный режим')"></span>
+              </div>
+              <div class="text-[12.5px] text-[var(--text2)] mt-1 leading-relaxed" x-text="aiProfileText()"></div>
+            </div>
+          </div>
+          <div class="card-in mt-3 p-3 text-[11.5px] text-[var(--text2)] leading-relaxed">
+            Без AI-ключа или при сбое сети текст и фото разбирает локальный парсер: он понимает 125+ популярных продуктов, количества («два яйца», «200 г», «ст. ложка») и уточнения («без сахара», «на молоке»). Фото без AI получает примерную оценку, которую можно поправить.
+          </div>
+        </section>
+
+        <!-- appearance -->
+        <section class="card p-4 rise" style="animation-delay:200ms">
+          <div class="text-[15px] font-bold mb-2.5">Оформление</div>
+          <div class="seg">
+            <button :class="{'on': theme === 'auto'}" @click="setTheme('auto')">Авто</button>
+            <button :class="{'on': theme === 'light'}" @click="setTheme('light')">Светлая</button>
+            <button :class="{'on': theme === 'dark'}" @click="setTheme('dark')">Тёмная</button>
+          </div>
+          <div class="text-[12px] text-[var(--text2)] mt-2.5" x-text="theme === 'auto' ? 'Следует теме Telegram или системы' : (theme === 'light' ? 'Всегда светлая тема' : 'Всегда тёмная тема')"></div>
+        </section>
+
+        <div class="text-center text-[11.5px] text-[var(--muted)] pb-2 leading-relaxed">
+          Считай Калории · v1.0<br>Telegram Mini App · FastAPI + SQLite
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ===== FLOATING TAB BAR ===== -->
+    <nav class="tabbar" aria-label="Навигация">
+      <button class="tab-btn" :class="{'on': tab === 'diary'}" @click="openTab('diary')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19a2 2 0 0 1 2-2h14"/><path d="M9 8h7M9 12h5"/></svg>
+        <span>Дневник</span>
+      </button>
+      <button class="tab-btn" :class="{'on': tab === 'stats'}" @click="openTab('stats')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        <span>Статистика</span>
+      </button>
+      <button class="tab-btn" :class="{'on': tab === 'profile'}" @click="openTab('profile')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+        <span>Профиль</span>
+      </button>
+    </nav>
+
+    <!-- ===== SHEET OVERLAY (общий для всех шторок) ===== -->
+    <div x-show="!!sheet" x-cloak class="sheet-ov" @click="closeSheet()"
+         x-transition:enter="ov-enter" x-transition:enter-start="ov-enter-start" x-transition:enter-end="ov-enter-end"
+         x-transition:leave="ov-leave" x-transition:leave-start="ov-leave-start" x-transition:leave-end="ov-leave-end"></div>
+
+    <!-- ======================= SHEET: ADD FOOD ======================= -->
+    <section x-show="sheet === 'add'" x-cloak class="sheet"
+             x-transition:enter="sh-enter" x-transition:enter-start="sh-enter-start" x-transition:enter-end="sh-enter-end"
+             x-transition:leave="sh-leave" x-transition:leave-start="sh-leave-start" x-transition:leave-end="sh-leave-end"
+             role="dialog" aria-modal="true" aria-label="Добавить еду">
+      <div class="grab"></div>
+      <div class="px-5 pb-2 flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <div class="text-[19px] font-extrabold tracking-tight">Добавить еду</div>
+          <div class="text-[12px] font-semibold text-[var(--muted)] mt-0.5 truncate" x-text="'Запись: ' + dateTitle().toLowerCase()"></div>
+        </div>
+        <button @click="closeSheet()" class="press w-9 h-9 rounded-full grid place-items-center shrink-0" style="background: var(--chip)" aria-label="Закрыть">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <!-- meal selector -->
+      <div class="px-5 pt-2.5 pb-1 grid grid-cols-4 gap-1.5 shrink-0">
+        <template x-for="m in diary.meals" :key="m.key">
+          <button class="chip chip-coral !flex-col !gap-0.5 !py-2 !px-1 !rounded-2xl w-full !text-[11.5px] leading-none" :class="{'on': addMeal === m.key}" @click="setAddMeal(m.key)">
+            <span class="text-[16px] leading-none" x-text="m.emoji"></span><span x-text="m.title"></span>
+          </button>
+        </template>
+      </div>
+
+      <!-- tabs -->
+      <div class="px-5 pt-2.5 shrink-0">
+        <div class="seg">
+          <button :class="{'on': addTab === 'ai'}" @click="setAddTab('ai')">✨ AI-запись</button>
+          <button :class="{'on': addTab === 'search'}" @click="setAddTab('search')">🔍 Поиск</button>
+          <button :class="{'on': addTab === 'approx'}" @click="setAddTab('approx')">🎯 Примерно</button>
+        </div>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-4 pb-6" x-ref="addScroll">
+
+          <!-- ===== TAB: AI ===== -->
+          <div x-show="addTab === 'ai'" class="space-y-3.5">
+            <div class="card-in p-3.5">
+              <textarea class="w-full bg-transparent border-0 outline-none resize-none text-[15px] font-medium leading-relaxed placeholder:text-[var(--muted)]" style="color: var(--text)" rows="3" maxlength="1500"
+                        placeholder="Например: овсянка на молоке 200 г, два варёных яйца и капучино без сахара"
+                        x-model="aiText" :disabled="aiLoading || photoLoading"></textarea>
+              <div class="flex items-center justify-between gap-2 mt-1 pt-2.5" style="border-top: 1px solid var(--border)">
+                <span class="text-[11px] text-[var(--muted)] font-medium leading-tight">Опишите весь приём пищи одной фразой</span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button class="press w-10 h-10 rounded-2xl grid place-items-center" style="background: var(--card3)" @click="pickPhoto()" :disabled="aiLoading || photoLoading" aria-label="Добавить по фото тарелки">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h1.5l1.2-1.8h6.6L16.5 6H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/></svg>
+                  </button>
+                  <button class="btn-primary px-4 py-2.5 text-[13.5px] press flex items-center gap-1.5" @click="runAiParse()" :disabled="aiLoading || photoLoading || !aiText.trim()">
+                    <svg x-show="aiLoading" class="spin" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+                    <svg x-show="!aiLoading" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+                    <span x-text="aiLoading ? 'Разбираем…' : 'Разобрать'"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <input type="file" accept="image/*" class="hidden" x-ref="photoInput" @change="onPhotoPick($event)">
+
+            <!-- examples -->
+            <div x-show="!aiText && !aiResults && !aiLoading && !photoLoading && !photoPreview">
+              <div class="sec-title mb-2">Примеры — нажмите, чтобы подставить</div>
+              <div class="flex flex-wrap gap-2">
+                <template x-for="ex in aiExamples" :key="ex">
+                  <button class="chip !whitespace-normal text-left leading-snug !py-2" @click="aiText = ex; haptic('light')" x-text="ex"></button>
+                </template>
+              </div>
+            </div>
+
+            <!-- photo preview -->
+            <div x-show="photoPreview" class="card-in p-2 relative overflow-hidden">
+              <img :src="photoPreview" alt="Фото блюда" class="w-full h-[170px] object-cover rounded-2xl">
+              <div x-show="photoLoading" class="absolute inset-2 rounded-2xl grid place-items-center text-white text-[13px] font-bold text-center px-4" style="background: rgba(13,13,15,.55); backdrop-filter: blur(3px)">
+                <div class="flex flex-col items-center gap-2">
+                  <svg class="spin" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+                  AI изучает тарелку…
+                </div>
+              </div>
+              <button x-show="!photoLoading" @click="clearPhoto()" class="absolute top-4 right-4 press w-8 h-8 rounded-full grid place-items-center text-white" style="background: rgba(13,13,15,.55)" aria-label="Убрать фото">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+              </button>
+            </div>
+
+            <!-- loading skeleton -->
+            <div x-show="aiLoading" class="card-in p-4 space-y-2.5">
+              <div class="skeleton h-4 w-2/3"></div><div class="skeleton h-3 w-1/2"></div><div class="skeleton h-3 w-5/6"></div>
+            </div>
+
+            <!-- error -->
+            <div x-show="aiError" class="card-in p-3.5 flex items-start gap-2.5" style="background: rgba(239,68,68,.10)">
+              <span class="text-[16px]">⚠️</span>
+              <div class="text-[12.5px] font-semibold leading-snug" style="color: var(--danger)" x-text="aiError"></div>
+            </div>
+
+            <!-- results -->
+            <template x-if="aiResults">
+              <div class="space-y-2.5 fade-in">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="sec-title" x-text="aiResults.kind === 'photo' ? 'Что на фото' : 'Распознанные продукты'"></div>
+                  <span class="source-badge" :style="aiResults.source === 'ai' ? 'background: rgba(132,204,22,.2); color: var(--lime-ink)' : 'background: rgba(59,130,246,.14); color: var(--blue)'" x-text="aiSourceLabel()"></span>
+                </div>
+                <div x-show="aiResults.note" class="text-[11.5px] text-[var(--text2)] leading-snug px-1" x-text="aiResults.note"></div>
+                <div x-show="aiResults.message" class="card-in p-3.5 text-[13px] font-semibold text-[var(--text2)] leading-snug" x-text="aiResults.message"></div>
+
+                <template x-for="it in (aiResults ? aiResults.items : [])" :key="it.key">
+                  <div class="card-in p-3 flex items-start gap-3 transition-opacity" :class="{'opacity-45': !it._sel}">
+                    <button @click="toggleAiItem(it)" class="press w-6 h-6 rounded-lg grid place-items-center shrink-0 mt-0.5" :style="it._sel ? 'background: var(--coral); color: #fff' : 'background: var(--card3); color: transparent'" aria-label="Выбрать продукт">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                    </button>
+                    <div class="flex-1 min-w-0">
+                      <div class="text-[13.5px] font-bold leading-snug" x-text="it.name"></div>
+                      <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+                        <div class="flex items-center rounded-xl overflow-hidden" style="background: var(--card3)">
+                          <button class="press w-7 h-7 grid place-items-center text-[16px] font-bold" @click="stepAiGrams(it, -10)" aria-label="Уменьшить граммовку">−</button>
+                          <input class="w-[52px] bg-transparent text-center text-[13px] font-bold num outline-none" type="number" inputmode="numeric" x-model.number="it.grams" @input="recalcItem(it)" aria-label="Граммы">
+                          <button class="press w-7 h-7 grid place-items-center text-[16px] font-bold" @click="stepAiGrams(it, 10)" aria-label="Увеличить граммовку">+</button>
+                          <span class="text-[11px] font-semibold text-[var(--muted)] pr-2">г</span>
+                        </div>
+                        <span class="text-[11.5px] font-semibold text-[var(--text2)] num" x-text="'Б ' + fmt(it.protein) + ' · Ж ' + fmt(it.fat) + ' · У ' + fmt(it.carbs)"></span>
+                        <span x-show="it.estimated" class="source-badge" style="background: rgba(245,158,11,.16); color: var(--amber)">оценка</span>
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="text-[14.5px] font-extrabold num" x-text="fmt(it.calories)"></div>
+                      <div class="text-[10.5px] font-semibold text-[var(--muted)]">ккал</div>
+                    </div>
+                  </div>
+                </template>
+
+                <div x-show="aiResults.items.length > 0" class="flex items-center justify-between gap-2 px-1 pt-1 flex-wrap">
+                  <div class="text-[12.5px] font-semibold text-[var(--text2)]">Выбрано: <span class="num" x-text="aiSelected().length"></span> · <span class="font-extrabold text-[var(--text)] num" x-text="fmt(aiTotal().calories) + ' ккал'"></span></div>
+                  <div class="text-[11.5px] font-semibold text-[var(--text2)] num" x-text="'Б ' + fmt(aiTotal().protein) + ' · Ж ' + fmt(aiTotal().fat) + ' · У ' + fmt(aiTotal().carbs)"></div>
+                </div>
+                <button x-show="aiResults.items.length > 0" class="btn-primary w-full py-3.5 text-[15px] press flex items-center justify-center gap-2" :disabled="savingAdd || !aiSelected().length" @click="confirmAiAdd()">
+                  <svg x-show="savingAdd" class="spin" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+                  <span x-text="savingAdd ? 'Добавляем…' : ('Добавить в «' + addMealTitle() + '» · ' + fmt(aiTotal().calories) + ' ккал')"></span>
+                </button>
+                <div x-show="aiResults.items.length > 0" class="text-[11px] text-[var(--muted)] text-center leading-snug px-2">Проверьте вес и название — КБЖУ пересчитывается автоматически. Потом запись можно изменить или удалить.</div>
+              </div>
+            </template>
+          </div>
+
+          <!-- ===== TAB: SEARCH ===== -->
+          <div x-show="addTab === 'search'" class="space-y-3">
+            <div class="relative">
+              <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+              <input class="inp pl-10 pr-10" type="search" placeholder="Найти продукт или блюдо…" x-model="foodQuery" @input="onFoodQueryInput()" autocomplete="off" enterkeyhint="search">
+              <button x-show="foodQuery" @click="clearFoodQuery()" class="absolute right-3 top-1/2 -translate-y-1/2 press w-6 h-6 rounded-full grid place-items-center" style="background: var(--chip)" aria-label="Очистить поиск">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+              </button>
+            </div>
+
+            <div class="flex gap-2 hscroll -mx-5 px-5 py-0.5">
+              <template x-for="c in foodCategories" :key="c">
+                <button class="chip shrink-0" :class="{'on': foodCategory === c}" @click="setFoodCategory(c)" x-text="c"></button>
+              </template>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-[11.5px] font-semibold text-[var(--muted)]" x-text="foodLoading ? 'Ищем…' : ('Показано ' + foods.length + ' из ' + foodTotal + ' продуктов')"></div>
+              <button class="press text-[12px] font-bold px-3 py-1.5 rounded-full flex items-center gap-1 shrink-0" style="background: rgba(255,107,61,.12); color: var(--coral)" @click="openCustom()">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                Свой продукт
+              </button>
+            </div>
+
+            <div class="space-y-1.5" x-show="foods.length > 0">
+              <template x-for="f in foods" :key="f.id">
+                <div class="swipe-wrap">
+                  <div class="swipe-inner flex items-center gap-3 p-2.5" :style="pickedFood && pickedFood.id === f.id ? 'box-shadow: inset 0 0 0 1.8px var(--coral)' : ''" @click="pickFood(f)">
+                    <div class="w-10 h-10 rounded-xl grid place-items-center text-[19px] shrink-0" style="background: var(--card3)" x-text="f.emoji"></div>
+                    <div class="flex-1 min-w-0">
+                      <div class="text-[13.5px] font-bold truncate" x-text="f.name"></div>
+                      <div class="text-[11.5px] font-semibold text-[var(--text2)] num mt-0.5 truncate">Б <span x-text="fmt(f.protein)"></span> · Ж <span x-text="fmt(f.fat)"></span> · У <span x-text="fmt(f.carbs)"></span> <span class="text-[var(--muted)]">/ 100 г</span></div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="text-[14px] font-extrabold num" x-text="fmt(f.kcal)"></div>
+                      <div class="text-[10px] font-semibold text-[var(--muted)]">ккал</div>
+                    </div>
+                    <button x-show="f.is_custom" @click.stop="deleteCustom(f)" class="press w-7 h-7 rounded-full grid place-items-center shrink-0" style="background: var(--card3); color: var(--muted)" aria-label="Удалить свой продукт">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <div x-show="!foodLoading && foods.length === 0" class="card-in p-5 text-center">
+              <div class="text-2xl mb-1.5">🔎</div>
+              <div class="text-[13.5px] font-bold">Ничего не нашли</div>
+              <div class="text-[12px] text-[var(--text2)] mt-1">Попробуйте другое название или создайте свой продукт</div>
+              <button class="btn-ghost px-4 py-2 mt-3 text-[12.5px] press" @click="openCustom()">Создать свой продукт</button>
+            </div>
+
+            <!-- portion picker -->
+            <template x-if="pickedFood">
+              <div class="card p-3.5 fade-in" x-ref="portionPanel" style="box-shadow: var(--shadow-lg); border-color: rgba(255,107,61,.35); background: var(--card)">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-9 h-9 rounded-xl grid place-items-center text-[17px] shrink-0" style="background: var(--card2)" x-text="pickedFood.emoji"></div>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[13.5px] font-bold truncate" x-text="pickedFood.name"></div>
+                    <div class="text-[11px] font-semibold text-[var(--muted)] num" x-text="fmt(pickedFood.kcal) + ' ккал на 100 г'"></div>
+                  </div>
+                  <button @click="pickedFood = null" class="press w-7 h-7 rounded-full grid place-items-center shrink-0" style="background: var(--chip)" aria-label="Убрать выбор">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                  </button>
+                </div>
+                <div class="flex items-center gap-2 mt-3">
+                  <button class="press w-10 h-10 rounded-2xl grid place-items-center text-[20px] font-bold shrink-0" style="background: var(--chip)" @click="stepPicked(-10)" aria-label="Уменьшить">−</button>
+                  <div class="flex-1 relative">
+                    <input class="inp text-center pr-8 text-[17px] num" type="number" inputmode="numeric" x-model.number="pickedGrams" aria-label="Граммы">
+                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold text-[var(--muted)] pointer-events-none">г</span>
+                  </div>
+                  <button class="press w-10 h-10 rounded-2xl grid place-items-center text-[20px] font-bold shrink-0" style="background: var(--chip)" @click="stepPicked(10)" aria-label="Увеличить">+</button>
+                </div>
+                <div class="flex gap-1.5 mt-2.5 flex-wrap">
+                  <template x-for="c in portionChips(pickedFood)" :key="c.grams">
+                    <button class="chip !px-2.5 !py-1.5 !text-[11.5px]" :class="{'on': pickedGrams === c.grams}" @click="pickedGrams = c.grams; haptic('selection')" x-text="c.label"></button>
+                  </template>
+                </div>
+                <div class="flex items-center justify-between text-[12px] font-semibold text-[var(--text2)] num mt-3 px-1">
+                  <span x-text="'Б ' + fmt(pickedPreview().protein) + ' г'"></span>
+                  <span x-text="'Ж ' + fmt(pickedPreview().fat) + ' г'"></span>
+                  <span x-text="'У ' + fmt(pickedPreview().carbs) + ' г'"></span>
+                </div>
+                <button class="btn-primary w-full py-3.5 text-[15px] press mt-3 flex items-center justify-center gap-2" :disabled="savingAdd || !(pickedGrams > 0)" @click="confirmPick()">
+                  <svg x-show="savingAdd" class="spin" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+                  <span x-text="savingAdd ? 'Добавляем…' : ('Добавить в «' + addMealTitle() + '» · ' + fmt(pickedPreview().calories) + ' ккал')"></span>
+                </button>
+              </div>
+            </template>
+          </div>
+
+          <!-- ===== TAB: APPROX ===== -->
+          <div x-show="addTab === 'approx'" class="space-y-3">
+            <div class="card-in p-3 text-[12px] text-[var(--text2)] leading-snug flex items-start gap-2">
+              <span class="text-[15px] leading-none mt-0.5">🎯</span>
+              <span>Режим «Примерно»: выбирайте порцию одним касанием, если не хотите взвешивать. Значения усреднённые — потом можно поправить граммовку в дневнике.</span>
+            </div>
+            <div x-show="presetsLoading" class="grid grid-cols-2 gap-2.5">
+              <div class="skeleton h-[112px]"></div><div class="skeleton h-[112px]"></div><div class="skeleton h-[112px]"></div><div class="skeleton h-[112px]"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <template x-for="p in presets" :key="p.id">
+                <button class="card-in p-3 text-left press flex flex-col" @click="addPreset(p)">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[24px] leading-none" x-text="p.emoji"></span>
+                    <span class="source-badge" style="background: rgba(255,107,61,.12); color: var(--coral)"><span class="num" x-text="fmt(p.kcal)"></span>&nbsp;ккал</span>
+                  </div>
+                  <div class="text-[13px] font-bold leading-snug mt-2" x-text="p.name"></div>
+                  <div class="text-[11px] text-[var(--text2)] leading-snug mt-0.5 flex-1" x-text="p.hint"></div>
+                  <div class="text-[10.5px] font-semibold text-[var(--muted)] num mt-2">~<span x-text="p.grams"></span> г · Б <span x-text="fmt(p.protein)"></span> · Ж <span x-text="fmt(p.fat)"></span> · У <span x-text="fmt(p.carbs)"></span></div>
+                </button>
+              </template>
+            </div>
+          </div>
+      </div>
+
+      <!-- custom product overlay -->
+        <div x-show="customOpen" x-cloak class="absolute inset-0 z-20 flex flex-col overflow-y-auto px-5 pt-3 pb-6" style="background: var(--sheet)"
+             x-transition:enter="sh-enter" x-transition:enter-start="sh-enter-start" x-transition:enter-end="sh-enter-end">
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <div class="text-[18px] font-extrabold tracking-tight">Свой продукт</div>
+              <div class="text-[12px] text-[var(--muted)] font-semibold mt-0.5">КБЖУ на 100 г — как на упаковке</div>
+            </div>
+            <button @click="customOpen = false" class="press w-9 h-9 rounded-full grid place-items-center shrink-0" style="background: var(--chip)" aria-label="Закрыть">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
+          <label class="block">
+            <span class="sec-title mb-1.5 block">Название</span>
+            <input class="inp" type="text" maxlength="80" placeholder="Например, бабушкин пирог" x-model="customForm.name">
+          </label>
+          <div class="grid grid-cols-2 gap-2.5 mt-3.5">
+            <label class="block"><span class="sec-title mb-1.5 block">Калории, ккал</span><input class="inp num" type="number" inputmode="decimal" x-model.number="customForm.kcal100" placeholder="250"></label>
+            <label class="block"><span class="sec-title mb-1.5 block">Белки, г</span><input class="inp num" type="number" inputmode="decimal" x-model.number="customForm.protein100" placeholder="10"></label>
+            <label class="block"><span class="sec-title mb-1.5 block">Жиры, г</span><input class="inp num" type="number" inputmode="decimal" x-model.number="customForm.fat100" placeholder="12"></label>
+            <label class="block"><span class="sec-title mb-1.5 block">Углеводы, г</span><input class="inp num" type="number" inputmode="decimal" x-model.number="customForm.carbs100" placeholder="28"></label>
+          </div>
+          <p class="text-[12px] font-semibold mt-3" style="color: var(--danger)" x-show="customError" x-text="customError"></p>
+          <div class="flex-1 min-h-[16px]"></div>
+          <button class="btn-primary w-full py-3.5 text-[15px] press mt-4 flex items-center justify-center gap-2" :disabled="customSaving" @click="saveCustom()">
+            <svg x-show="customSaving" class="spin" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+            <span x-text="customSaving ? 'Сохраняем…' : 'Сохранить и выбрать'"></span>
+          </button>
+        </div>
+    </section>
+
+    <!-- ======================= SHEET: EDIT ENTRY ======================= -->
+    <section x-show="sheet === 'edit'" x-cloak class="sheet"
+             x-transition:enter="sh-enter" x-transition:enter-start="sh-enter-start" x-transition:enter-end="sh-enter-end"
+             x-transition:leave="sh-leave" x-transition:leave-start="sh-leave-start" x-transition:leave-end="sh-leave-end"
+             role="dialog" aria-modal="true" aria-label="Изменить запись">
+      <div class="grab"></div>
+      <div class="px-5 overflow-y-auto overscroll-contain pb-6">
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <div class="text-[19px] font-extrabold tracking-tight">Изменить запись</div>
+          <button @click="closeSheet()" class="press w-9 h-9 rounded-full grid place-items-center shrink-0" style="background: var(--chip)" aria-label="Закрыть">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <label class="block">
+          <span class="sec-title mb-1.5 block">Название</span>
+          <input class="inp" type="text" maxlength="120" x-model="edit.name">
+        </label>
+
+        <div class="mt-4">
+          <div class="sec-title mb-2">Приём пищи</div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <template x-for="m in diary.meals" :key="m.key">
+              <button class="opt-card !rounded-2xl py-2 px-1 flex flex-col items-center gap-0.5" :class="{'on': edit.meal === m.key}" @click="edit.meal = m.key; haptic('selection')">
+                <span class="text-[17px] leading-none" x-text="m.emoji"></span>
+                <span class="text-[11px] font-bold" x-text="m.title"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <div class="sec-title mb-2">Граммовка</div>
+          <div class="flex items-center gap-2">
+            <button class="press w-12 h-12 rounded-2xl grid place-items-center text-[22px] font-bold shrink-0" style="background: var(--chip)" @click="stepEdit(-10)" aria-label="Уменьшить">−</button>
+            <div class="flex-1 relative">
+              <input class="inp text-center pr-9 text-[20px] num !py-3" type="number" inputmode="numeric" x-model.number="edit.grams" aria-label="Граммы">
+              <span class="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] font-semibold text-[var(--muted)] pointer-events-none">г</span>
+            </div>
+            <button class="press w-12 h-12 rounded-2xl grid place-items-center text-[22px] font-bold shrink-0" style="background: var(--chip)" @click="stepEdit(10)" aria-label="Увеличить">+</button>
+          </div>
+          <div class="flex gap-1.5 mt-2.5 flex-wrap">
+            <template x-for="k in [0.5, 0.75, 1, 1.5, 2]" :key="k">
+              <button class="chip !px-2.5 !py-1.5 !text-[11.5px]" :class="{'on': edit.grams === Math.round(edit.origGrams * k)}" @click="edit.grams = Math.round(edit.origGrams * k); recalcEdit(); haptic('selection')" x-text="k === 1 ? 'Как было' : ('×' + String(k).replace('.', ','))"></button>
+            </template>
+          </div>
+        </div>
+
+        <div class="card-in p-3.5 mt-4">
+          <div class="flex items-center justify-between">
+            <span class="text-[12px] font-bold text-[var(--muted)]">КБЖУ порции</span>
+            <span class="text-[22px] font-extrabold num" style="color: var(--coral)"><span x-text="fmt(editCalc().calories)"></span> <span class="text-[12px] font-semibold text-[var(--text2)]">ккал</span></span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 mt-3">
+            <div class="rounded-xl p-2.5 text-center" style="background: var(--card)">
+              <div class="text-[10.5px] font-bold" style="color: var(--blue)">Белки</div>
+              <div class="text-[15px] font-extrabold num mt-0.5" x-text="fmt(editCalc().protein) + ' г'"></div>
+            </div>
+            <div class="rounded-xl p-2.5 text-center" style="background: var(--card)">
+              <div class="text-[10.5px] font-bold" style="color: var(--amber)">Жиры</div>
+              <div class="text-[15px] font-extrabold num mt-0.5" x-text="fmt(editCalc().fat) + ' г'"></div>
+            </div>
+            <div class="rounded-xl p-2.5 text-center" style="background: var(--card)">
+              <div class="text-[10.5px] font-bold" style="color: var(--green)">Углеводы</div>
+              <div class="text-[15px] font-extrabold num mt-0.5" x-text="fmt(editCalc().carbs) + ' г'"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-[1fr_auto] gap-2.5 mt-5">
+          <button class="btn-primary py-3.5 text-[15px] press flex items-center justify-center gap-2" :disabled="edit.saving || !(edit.grams > 0) || !edit.name.trim()" @click="saveEdit()">
+            <svg x-show="edit.saving" class="spin" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+            <span x-text="edit.saving ? 'Сохраняем…' : 'Сохранить'"></span>
+          </button>
+          <button class="press px-4 rounded-[18px] grid place-items-center" style="background: rgba(239,68,68,.12); color: var(--danger)" @click="deleteEdit()" aria-label="Удалить запись">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= SHEET: WEIGHT ======================= -->
+    <section x-show="sheet === 'weight'" x-cloak class="sheet"
+             x-transition:enter="sh-enter" x-transition:enter-start="sh-enter-start" x-transition:enter-end="sh-enter-end"
+             x-transition:leave="sh-leave" x-transition:leave-start="sh-leave-start" x-transition:leave-end="sh-leave-end"
+             role="dialog" aria-modal="true" aria-label="Записать вес">
+      <div class="grab"></div>
+      <div class="px-5 overflow-y-auto overscroll-contain pb-6">
+        <div class="flex items-center justify-between gap-3 mb-1">
+          <div>
+            <div class="text-[19px] font-extrabold tracking-tight">Вес</div>
+            <div class="text-[12px] font-semibold text-[var(--muted)] mt-0.5" x-text="'Запись на сегодня, ' + todayPretty()"></div>
+          </div>
+          <button @click="closeSheet()" class="press w-9 h-9 rounded-full grid place-items-center shrink-0" style="background: var(--chip)" aria-label="Закрыть">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="flex items-center gap-2.5 mt-5">
+          <button class="press w-12 h-14 rounded-2xl grid place-items-center text-[24px] font-bold shrink-0" style="background: var(--chip)" @click="stepWeight(-0.1)" aria-label="Минус 100 грамм">−</button>
+          <div class="flex-1 relative">
+            <input class="inp text-center pr-11 text-[26px] num !py-3.5" type="number" inputmode="decimal" step="0.1" x-model="wForm.value" placeholder="75.0" aria-label="Вес в килограммах">
+            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-[14px] font-semibold text-[var(--muted)] pointer-events-none">кг</span>
+          </div>
+          <button class="press w-12 h-14 rounded-2xl grid place-items-center text-[24px] font-bold shrink-0" style="background: var(--chip)" @click="stepWeight(0.1)" aria-label="Плюс 100 грамм">+</button>
+        </div>
+        <div class="flex gap-2 mt-3 justify-center">
+          <template x-for="d in [-0.5, -0.1, 0.1, 0.5]" :key="d">
+            <button class="chip !px-3.5 !py-2" @click="stepWeight(d)"><span x-text="(d > 0 ? '+' : '−') + String(Math.abs(d)).replace('.', ',') + ' кг'"></span></button>
+          </template>
+        </div>
+        <div class="card-in mt-4 p-3.5 flex items-center gap-3">
+          <span class="text-[19px]">💡</span>
+          <div class="text-[12px] text-[var(--text2)] leading-snug">Взвешивайтесь утром натощак — так динамика будет точнее. Вес сохраняется в дневнике и учитывается в статистике.</div>
+        </div>
+        <div class="text-[12px] font-semibold mt-3" style="color: var(--danger)" x-show="wForm.error" x-text="wForm.error"></div>
+        <button class="btn-primary w-full py-3.5 text-[15px] press mt-4 flex items-center justify-center gap-2" :disabled="wForm.saving" @click="saveWeight()">
+          <svg x-show="wForm.saving" class="spin" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+          <span x-text="wForm.saving ? 'Сохраняем…' : 'Сохранить вес'"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================= SHEET: RECALCULATE NORM ======================= -->
+    <section x-show="sheet === 'calc'" x-cloak class="sheet"
+             x-transition:enter="sh-enter" x-transition:enter-start="sh-enter-start" x-transition:enter-end="sh-enter-end"
+             x-transition:leave="sh-leave" x-transition:leave-start="sh-leave-start" x-transition:leave-end="sh-leave-end"
+             role="dialog" aria-modal="true" aria-label="Пересчитать норму">
+      <div class="grab"></div>
+      <div class="px-5 overflow-y-auto overscroll-contain pb-6">
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <div>
+            <div class="text-[19px] font-extrabold tracking-tight">Пересчитать норму</div>
+            <div class="text-[12px] font-semibold text-[var(--muted)] mt-0.5">Формула Миффлина-Сан Жеора</div>
+          </div>
+          <button @click="closeSheet()" class="press w-9 h-9 rounded-full grid place-items-center shrink-0" style="background: var(--chip)" aria-label="Закрыть">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <div class="seg">
+          <button :class="{'on': calc.sex === 'male'}" @click="calc.sex = 'male'; recalcPreview(); haptic('selection')">♂️ Мужчина</button>
+          <button :class="{'on': calc.sex === 'female'}" @click="calc.sex = 'female'; recalcPreview(); haptic('selection')">♀️ Женщина</button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5 mt-4">
+          <label class="block">
+            <span class="sec-title mb-1.5 block">Возраст</span>
+            <div class="relative">
+              <input class="inp text-center pr-8 num" type="number" inputmode="numeric" x-model.number="calc.age" @input="recalcPreview()" min="10" max="100">
+              <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[var(--muted)] pointer-events-none">лет</span>
+            </div>
+          </label>
+          <label class="block">
+            <span class="sec-title mb-1.5 block">Рост</span>
+            <div class="relative">
+              <input class="inp text-center pr-8 num" type="number" inputmode="numeric" x-model.number="calc.height_cm" @input="recalcPreview()" min="100" max="250">
+              <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[var(--muted)] pointer-events-none">см</span>
+            </div>
+          </label>
+          <label class="block">
+            <span class="sec-title mb-1.5 block">Вес</span>
+            <div class="relative">
+              <input class="inp text-center pr-8 num" type="number" inputmode="decimal" step="0.1" x-model.number="calc.weight_kg" @input="recalcPreview()" min="25" max="350">
+              <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[var(--muted)] pointer-events-none">кг</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="mt-4">
+          <div class="sec-title mb-2">Уровень активности</div>
+          <div class="space-y-1.5">
+            <template x-for="(v, k) in activityLevels" :key="k">
+              <button class="opt-card w-full p-3 flex items-center gap-3 text-left" :class="{'on': calc.activity_level === k}" @click="calc.activity_level = k; recalcPreview(); haptic('selection')">
+                <div class="flex-1 min-w-0">
+                  <div class="text-[13.5px] font-bold" x-text="v.label"></div>
+                  <div class="text-[11.5px] text-[var(--text2)] leading-snug" x-text="v.desc"></div>
+                </div>
+                <span class="text-[11px] font-bold num px-2 py-1 rounded-full shrink-0" :style="calc.activity_level === k ? 'background: var(--coral); color: #fff' : 'background: var(--chip); color: var(--text2)'" x-text="'×' + v.factor"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <div class="sec-title mb-2">Цель</div>
+          <div class="grid grid-cols-3 gap-2">
+            <template x-for="(g, k) in goals" :key="k">
+              <button class="opt-card p-2.5 flex flex-col items-center text-center gap-0.5" :class="{'on': calc.goal === k}" @click="calc.goal = k; recalcPreview(); haptic('selection')">
+                <span class="text-[20px]" x-text="g.emoji"></span>
+                <span class="text-[12.5px] font-bold leading-tight" x-text="g.label"></span>
+                <span class="text-[10px] text-[var(--text2)] leading-tight" x-text="g.desc"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <div class="card-in p-3.5 mt-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="sec-title">Новая норма</div>
+              <div class="text-[26px] font-extrabold num leading-tight mt-1"><span x-text="fmt(calcPreview().target_calories)"></span> <span class="text-[13px] font-semibold text-[var(--text2)]">ккал</span></div>
+            </div>
+            <div class="text-right text-[11.5px] font-semibold text-[var(--text2)] num leading-relaxed">
+              <div>BMR <span x-text="fmt(calcPreview().bmr)"></span></div>
+              <div>TDEE <span x-text="fmt(calcPreview().tdee)"></span></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 mt-3 text-center">
+            <div class="rounded-xl py-2" style="background: var(--card)"><div class="text-[10px] font-bold" style="color: var(--blue)">Белки</div><div class="text-[13.5px] font-extrabold num" x-text="calcPreview().target_protein + ' г'"></div></div>
+            <div class="rounded-xl py-2" style="background: var(--card)"><div class="text-[10px] font-bold" style="color: var(--amber)">Жиры</div><div class="text-[13.5px] font-extrabold num" x-text="calcPreview().target_fat + ' г'"></div></div>
+            <div class="rounded-xl py-2" style="background: var(--card)"><div class="text-[10px] font-bold" style="color: var(--green)">Углев.</div><div class="text-[13.5px] font-extrabold num" x-text="calcPreview().target_carbs + ' г'"></div></div>
+            <div class="rounded-xl py-2" style="background: var(--card)"><div class="text-[10px] font-bold" style="color: #2F80ED">Вода</div><div class="text-[13.5px] font-extrabold num" x-text="waterLiters(calcPreview().water_goal_ml) + ' л'"></div></div>
+          </div>
+        </div>
+        <p class="text-[12px] font-semibold mt-3" style="color: var(--danger)" x-show="calc.error" x-text="calc.error"></p>
+        <button class="btn-primary w-full py-3.5 text-[15px] press mt-4 flex items-center justify-center gap-2" :disabled="calc.saving" @click="saveCalc()">
+          <svg x-show="calc.saving" class="spin" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+          <span x-text="calc.saving ? 'Сохраняем…' : 'Сохранить и пересчитать'"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================= SHEET: MANUAL TARGETS ======================= -->
+    <section x-show="sheet === 'targets'" x-cloak class="sheet"
+             x-transition:enter="sh-enter" x-transition:enter-start="sh-enter-start" x-transition:enter-end="sh-enter-end"
+             x-transition:leave="sh-leave" x-transition:leave-start="sh-leave-start" x-transition:leave-end="sh-leave-end"
+             role="dialog" aria-modal="true" aria-label="Изменить норму вручную">
+      <div class="grab"></div>
+      <div class="px-5 overflow-y-auto overscroll-contain pb-6">
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <div>
+            <div class="text-[19px] font-extrabold tracking-tight">Норма вручную</div>
+            <div class="text-[12px] font-semibold text-[var(--muted)] mt-0.5">КБЖУ и вода на день</div>
+          </div>
+          <button @click="closeSheet()" class="press w-9 h-9 rounded-full grid place-items-center shrink-0" style="background: var(--chip)" aria-label="Закрыть">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <label class="block"><span class="sec-title mb-1.5 block">Калории, ккал</span><input class="inp num" type="number" inputmode="numeric" x-model.number="targetsForm.calories"></label>
+          <label class="block"><span class="sec-title mb-1.5 block" style="color: var(--blue)">Белки, г</span><input class="inp num" type="number" inputmode="numeric" x-model.number="targetsForm.protein"></label>
+          <label class="block"><span class="sec-title mb-1.5 block" style="color: var(--amber)">Жиры, г</span><input class="inp num" type="number" inputmode="numeric" x-model.number="targetsForm.fat"></label>
+          <label class="block"><span class="sec-title mb-1.5 block" style="color: var(--green)">Углеводы, г</span><input class="inp num" type="number" inputmode="numeric" x-model.number="targetsForm.carbs"></label>
+        </div>
+        <div class="card-in p-3 mt-3 text-[12px] font-semibold leading-snug" :style="targetsBalance().ok ? 'color: var(--text2)' : 'color: var(--amber)'" x-text="targetsBalance().text"></div>
+
+        <div class="mt-4">
+          <div class="sec-title mb-1.5 block">Норма воды, мл</div>
+          <input class="inp num" type="number" inputmode="numeric" step="50" x-model.number="targetsForm.water">
+          <div class="flex gap-2 mt-2.5">
+            <template x-for="w in [1500, 2000, 2500, 3000]" :key="w">
+              <button class="chip flex-1 !py-2" :class="{'on': targetsForm.water === w}" @click="targetsForm.water = w; haptic('selection')" x-text="waterLiters(w) + ' л'"></button>
+            </template>
+          </div>
+        </div>
+        <div class="card-in p-3 mt-4 text-[11.5px] text-[var(--text2)] leading-snug">Ручные значения не изменяют параметры тела. Если захотите вернуться к расчёту по формуле — нажмите «Пересчитать» в профиле.</div>
+        <p class="text-[12px] font-semibold mt-3" style="color: var(--danger)" x-show="targetsForm.error" x-text="targetsForm.error"></p>
+        <button class="btn-primary w-full py-3.5 text-[15px] press mt-4 flex items-center justify-center gap-2" :disabled="targetsForm.saving" @click="saveTargets()">
+          <svg x-show="targetsForm.saving" class="spin" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+          <span x-text="targetsForm.saving ? 'Сохраняем…' : 'Сохранить норму'"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================= SHEET: NUTRITION SCORE ======================= -->
+    <section x-show="sheet === 'score'" x-cloak class="sheet"
+             x-transition:enter="sh-enter" x-transition:enter-start="sh-enter-start" x-transition:enter-end="sh-enter-end"
+             x-transition:leave="sh-leave" x-transition:leave-start="sh-leave-start" x-transition:leave-end="sh-leave-end"
+             role="dialog" aria-modal="true" aria-label="Индекс питания">
+      <div class="grab"></div>
+      <div class="px-5 overflow-y-auto overscroll-contain pb-6">
+        <div class="flex items-center justify-between gap-3 mb-2">
+          <div class="text-[19px] font-extrabold tracking-tight">Индекс питания</div>
+          <button @click="closeSheet()" class="press w-9 h-9 rounded-full grid place-items-center shrink-0" style="background: var(--chip)" aria-label="Закрыть">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="flex flex-col items-center pt-2">
+          <div class="relative w-[150px] h-[150px]">
+            <svg viewBox="0 0 150 150" class="w-full h-full -rotate-90">
+              <circle cx="75" cy="75" r="64" fill="none" stroke="var(--ring-track)" stroke-width="11"/>
+              <circle cx="75" cy="75" r="64" fill="none" :stroke="scoreColor()" stroke-width="11" stroke-linecap="round"
+                      :stroke-dasharray="2 * Math.PI * 64" :stroke-dashoffset="2 * Math.PI * 64 * (1 - (diary.nutrition_score.score || 0) / 100)" class="ring-prog"/>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <div class="text-[42px] leading-none font-extrabold num tracking-tight" x-text="diary.nutrition_score.score || '—'"></div>
+              <div class="text-[11px] font-bold text-[var(--muted)] mt-1">из 100</div>
+            </div>
+          </div>
+          <span class="text-[12px] font-bold px-3 py-1 rounded-full mt-3" :style="scoreBadgeStyle()" x-text="diary.nutrition_score.label"></span>
+          <div class="text-[13px] text-[var(--text2)] text-center mt-2.5 max-w-[300px] leading-snug" x-text="diary.nutrition_score.hint"></div>
+        </div>
+
+        <div class="mt-5 space-y-3.5">
+          <template x-for="b in scoreBreakdown()" :key="b.key">
+            <div>
+              <div class="flex items-baseline justify-between mb-1.5 gap-2">
+                <div>
+                  <div class="text-[13px] font-bold" x-text="b.label"></div>
+                  <div class="text-[11px] text-[var(--text2)]" x-text="b.hint"></div>
+                </div>
+                <div class="text-[13px] font-bold num whitespace-nowrap"><span x-text="b.value"></span><span class="text-[var(--muted)] font-semibold"> / <span x-text="b.max"></span></span></div>
+              </div>
+              <div class="h-2.5 rounded-full overflow-hidden" style="background: var(--ring-track)">
+                <div class="h-full rounded-full bar-anim" :style="`width:${Math.round(b.value / b.max * 100)}%; background:${b.color}`"></div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <div class="card-in p-3.5 mt-5 text-[12px] text-[var(--text2)] leading-relaxed">
+          <span class="font-bold text-[var(--text)]">Как считается:</span> до 60 баллов даёт баланс белков, жиров и углеводов относительно вашей цели, до 25 — близость съеденных калорий к норме, до 15 — выполнение цели по белку. Индекс обновляется после каждого добавленного блюда.
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= SHEET: STREAK ======================= -->
+    <section x-show="sheet === 'streak'" x-cloak class="sheet"
+             x-transition:enter="sh-enter" x-transition:enter-start="sh-enter-start" x-transition:enter-end="sh-enter-end"
+             x-transition:leave="sh-leave" x-transition:leave-start="sh-leave-start" x-transition:leave-end="sh-leave-end"
+             role="dialog" aria-modal="true" aria-label="Серия дней">
+      <div class="grab"></div>
+      <div class="px-5 overflow-y-auto overscroll-contain pb-6">
+        <div class="flex items-center justify-between gap-3 mb-2">
+          <div class="text-[19px] font-extrabold tracking-tight">Серия дней</div>
+          <button @click="closeSheet()" class="press w-9 h-9 rounded-full grid place-items-center shrink-0" style="background: var(--chip)" aria-label="Закрыть">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="flex flex-col items-center py-4">
+          <div class="w-24 h-24 rounded-full grid place-items-center text-[46px] pop" style="background: radial-gradient(circle at 35% 25%, rgba(200,245,63,.55), rgba(255,107,61,.22) 60%, transparent 75%)">🔥</div>
+          <div class="flex items-baseline gap-2 mt-2">
+            <span class="text-[46px] leading-none font-extrabold num tracking-tight" x-text="diary.streak.current"></span>
+            <span class="text-[15px] font-bold text-[var(--text2)]" x-text="plural(diary.streak.current, ['день', 'дня', 'дней']) + ' подряд'"></span>
+          </div>
+          <div class="text-[13px] text-[var(--text2)] mt-2 text-center max-w-[290px] leading-snug" x-text="streakHint()"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="card-in p-3.5 text-center">
+            <div class="text-[11px] font-bold text-[var(--muted)]">Личный рекорд</div>
+            <div class="text-[22px] font-extrabold num mt-1" x-text="diary.streak.best + ' ' + plural(diary.streak.best, ['день', 'дня', 'дней'])"></div>
+          </div>
+          <div class="card-in p-3.5 text-center">
+            <div class="text-[11px] font-bold text-[var(--muted)]">Сегодня</div>
+            <div class="text-[16px] font-extrabold mt-1.5" :style="diary.streak.logged_today ? 'color: #65A30D' : 'color: var(--text2)'" x-text="diary.streak.logged_today ? 'Записано ✓' : 'Пока нет записей'"></div>
+          </div>
+        </div>
+        <div class="card-in p-3.5 mt-3 text-[12px] text-[var(--text2)] leading-relaxed">
+          Серия растёт, когда вы записываете хотя бы один приём пищи в день. Значок 🔥 в шапке становится ярче и больше с каждым днём серии. Если сегодня ещё ничего не добавлено, но вчера серия была — она сохранится до конца дня.
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== TOAST ===== -->
+    <div x-show="toast.show" x-cloak class="toast"
+         x-transition:enter="to-enter" x-transition:enter-start="to-enter-start" x-transition:enter-end="to-enter-end"
+         x-transition:leave="to-leave" x-transition:leave-start="to-leave-start" x-transition:leave-end="to-leave-end"
+         role="status" aria-live="polite">
+      <span class="text-[17px] leading-none shrink-0" x-text="toast.emoji || '✅'"></span>
+      <span class="min-w-0" x-text="toast.msg"></span>
+    </div>
+  </div>
+  </template>
+
+</div>
+
+<script>
+/* ============================================================
+   Константы и утилиты
+   ============================================================ */
+const ACTIVITY_LEVELS = {
+  sedentary: { label: 'Минимальная', desc: 'Сидячая работа, без тренировок', factor: 1.2 },
+  light: { label: 'Невысокая', desc: '1–2 лёгкие тренировки в неделю', factor: 1.375 },
+  moderate: { label: 'Средняя', desc: '3–4 тренировки в неделю', factor: 1.55 },
+  high: { label: 'Высокая', desc: '5–6 тренировок в неделю', factor: 1.725 },
+  athlete: { label: 'Очень высокая', desc: 'Ежедневные нагрузки или физический труд', factor: 1.9 },
+};
+const ACTIVITY_LABELS = Object.fromEntries(Object.entries(ACTIVITY_LEVELS).map(([k, v]) => [k, v.label]));
+const GOALS_META = {
+  lose: { label: 'Похудение', desc: 'Дефицит 15% от нормы', adjust: -0.15, emoji: '📉' },
+  maintain: { label: 'Поддержание', desc: 'Сохранить текущий вес', adjust: 0, emoji: '⚖️' },
+  gain: { label: 'Набор массы', desc: 'Профицит 12% от нормы', adjust: 0.12, emoji: '📈' },
+};
+const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const WEEKDAYS_FULL = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const MEAL_TITLES = { breakfast: 'Завтрак', lunch: 'Обед', dinner: 'Ужин', snack: 'Перекус' };
+const PROVIDER_NAMES = { mulerouter: 'MuleRouter', gemini: 'Gemini', deepseek: 'DeepSeek', openai: 'OpenAI' };
+const RING_R = 96;
+const RING_C = 2 * Math.PI * RING_R;
+const SCORE_R = 18.5;
+const SCORE_C = 2 * Math.PI * SCORE_R;
+
+let TG = null;          // Telegram.WebApp (не кладём в реактивное состояние Alpine)
+let toastTimer = null;
+
+const clampNum = (v, lo, hi, fallback) => {
+  let n = parseFloat(String(v == null ? '' : v).replace(',', '.'));
+  if (!isFinite(n)) n = fallback;
+  return Math.min(hi, Math.max(lo, n));
+};
+const round1 = (n) => Math.round((Number(n) || 0) * 10) / 10;
+const isoOf = (d) => {
+  const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), dd = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dd}`;
+};
+const parseISO = (iso) => new Date(iso + 'T12:00:00');
+const addDays = (iso, delta) => { const d = parseISO(iso); d.setDate(d.getDate() + delta); return isoOf(d); };
+
+function app() {
+  return {
+    /* ---------- глобальное состояние ---------- */
+    loading: true,
+    fatalError: null,
+    tab: 'diary',
+    date: null,
+    diary: null,
+    expanded: { breakfast: true, lunch: true, dinner: true, snack: true },
+    sheet: null,
+    theme: 'auto',
+    dark: false,
+    anim: false,
+    toast: { show: false, msg: '', emoji: '✅' },
+    activityLevels: ACTIVITY_LEVELS,
+    goals: GOALS_META,
+    ringC: RING_C,
+    scoreC: SCORE_C,
+
+    /* ---------- онбординг ---------- */
+    ob: { step: 0, sex: 'male', age: 28, height_cm: 175, weight_kg: 75, activity_level: 'moderate', goal: 'maintain' },
+    obError: null,
+    obSaving: false,
+
+    /* ---------- добавление еды ---------- */
+    addMeal: 'breakfast',
+    addTab: 'ai',
+    addSession: 0,
+    aiText: '',
+    aiLoading: false,
+    aiResults: null,
+    aiError: null,
+    aiExamples: [
+      'Овсянка на молоке 200 г, два варёных яйца и капучино без сахара',
+      'Куриная грудка 150 г с гречкой 200 г и салат из огурцов и помидоров',
+      'Борщ 300 мл, два куска хлеба и сметана 1 ст. ложка',
+      'Творог 5% 150 г с бананом и ложкой мёда',
+    ],
+    photoPreview: null,
+    photoLoading: false,
+    foods: [],
+    foodCategories: ['Все'],
+    foodCategory: 'Все',
+    foodQuery: '',
+    foodLoading: false,
+    foodTotal: 0,
+    pickedFood: null,
+    pickedGrams: 100,
+    presets: [],
+    presetsLoading: false,
+    savingAdd: false,
+    customOpen: false,
+    customForm: { name: '', kcal100: '', protein100: '', fat100: '', carbs100: '' },
+    customSaving: false,
+    customError: null,
+
+    /* ---------- редактирование записи ---------- */
+    edit: { open: false, id: null, name: '', grams: 100, origGrams: 100, meal: 'breakfast', kcal100: 0, protein100: 0, fat100: 0, carbs100: 0, saving: false },
+
+    /* ---------- вес ---------- */
+    wForm: { value: '', saving: false, error: null },
+
+    /* ---------- вода ---------- */
+    waterBusy: false,
+    waterSplash: false,
+
+    /* ---------- профиль: пересчёт и ручная норма ---------- */
+    calc: { sex: 'male', age: 28, height_cm: 175, weight_kg: 75, activity_level: 'moderate', goal: 'maintain', saving: false, error: null },
+    targetsForm: { calories: 2000, protein: 120, fat: 65, carbs: 230, water: 2000, saving: false, error: null },
+
+    /* ---------- статистика ---------- */
+    stats: null,
+    statsLoading: false,
+    statsPeriod: 'week',
+    statsSelected: null,
+    statsStale: true,
+
+    /* ---------- свайпы ---------- */
+    swipedId: null,
+    dragId: null,
+    dragX: 0,
+    dragBase: 0,
+    dragAxis: null,
+    touchStartX: 0,
+    touchStartY: 0,
+    touchItemId: null,
+    suppressClick: false,
+
+    /* ============================================================
+       ИНИЦИАЛИЗАЦИЯ / ТЕМА / API
+       ============================================================ */
+    async init() {
+      try { this.theme = localStorage.getItem('ntheme') || 'auto'; } catch (e) { this.theme = 'auto'; }
+      this.applyTheme();
+      try {
+        TG = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+        if (TG) {
+          TG.ready();
+          TG.expand();
+          try { if (TG.disableVerticalSwipes) TG.disableVerticalSwipes(); } catch (e) {}
+          TG.onEvent('themeChanged', () => { if (this.theme === 'auto') this.applyTheme(); });
+        }
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(prefers-color-scheme: dark)');
+          const handler = () => { if (this.theme === 'auto') this.applyTheme(); };
+          if (mq.addEventListener) mq.addEventListener('change', handler); else if (mq.addListener) mq.addListener(handler);
+        }
+      } catch (e) { /* вне Telegram */ }
+      await this.bootstrap();
+    },
+
+    applyTheme() {
+      let dark = false;
+      if (this.theme === 'dark') dark = true;
+      else if (this.theme === 'light') dark = false;
+      else if (TG && TG.colorScheme) dark = TG.colorScheme === 'dark';
+      else dark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      this.dark = dark;
+      const bg = dark ? '#0D0D0F' : '#F5F5F7';
+      document.documentElement.style.backgroundColor = bg;
+      document.body.style.backgroundColor = bg;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', bg);
+      if (TG) {
+        try { TG.setHeaderColor(bg); TG.setBackgroundColor(bg); } catch (e) {}
+      }
+    },
+
+    setTheme(t) {
+      this.theme = t;
+      try { localStorage.setItem('ntheme', t); } catch (e) {}
+      this.applyTheme();
+      this.haptic('selection');
+    },
+
+    toggleTheme() {
+      this.setTheme(this.dark ? 'light' : 'dark');
+    },
+
+    haptic(type = 'light') {
+      try {
+        const hf = TG && TG.HapticFeedback;
+        if (!hf) return;
+        if (type === 'success' || type === 'error' || type === 'warning') hf.notificationOccurred(type);
+        else if (type === 'selection') hf.selectionChanged();
+        else hf.impactOccurred(type);
+      } catch (e) { /* ignore */ }
+    },
+
+    apiBase() {
+      const cfg = (typeof window !== 'undefined' && window.APP_CONFIG) || {};
+      return String(cfg.API_BASE || '').trim().replace(/\/+$/, '');
+    },
+
+    async api(path, opts = {}) {
+      const headers = {};
+      if (TG && TG.initData) headers['X-Telegram-Init-Data'] = TG.initData;
+      let body = opts.body;
+      if (body && !(body instanceof FormData)) {
+        headers['Content-Type'] = 'application/json';
+        body = JSON.stringify(body);
+      }
+      const base = this.apiBase();
+      const url = /^https?:\/\//i.test(path) ? path : base + path;
+      const res = await fetch(url, { method: opts.method || 'GET', headers, body, cache: 'no-store' });
+      let data = null;
+      try { data = await res.json(); } catch (e) { data = null; }
+      if (!res.ok) {
+        let msg = data && (data.detail || data.message);
+        if (Array.isArray(msg)) msg = msg.map((x) => (x && (x.msg || x.message)) || '').filter(Boolean).join('; ') || 'Проверьте введённые данные';
+        if (msg && typeof msg === 'object') msg = JSON.stringify(msg);
+        const err = new Error(msg ? String(msg) : 'Ошибка сервера (' + res.status + ')');
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    },
+
+    async bootstrap() {
+      this.loading = true;
+      this.fatalError = null;
+      try {
+        const d = await this.api('/api/diary');
+        this.date = d.date;
+        this.applyDiary(d, true);
+        this.initOnboardingFromProfile();
+        if (!d.profile.onboarded) { this.ob.step = 0; this.obError = null; }
+      } catch (e) {
+        let msg = e.message || 'Проверьте соединение с сервером';
+        if (!this.apiBase() && /github\.io$/i.test(location.hostname)) {
+          msg = 'Не указан адрес API-сервера. Впишите его в config.js (API_BASE) и обновите страницу.';
+        }
+        this.fatalError = msg;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    retryBootstrap() { this.bootstrap(); },
+
+    applyDiary(d, animate = false) {
+      if (!d) return;
+      this.diary = d;
+      this.statsStale = true;
+      if (animate) {
+        this.anim = false;
+        this.$nextTick(() => { setTimeout(() => { this.anim = true; }, 100); });
+      }
+    },
+
+    async reloadDiary(animate = true) {
+      const d = await this.api('/api/diary?date=' + encodeURIComponent(this.date));
+      this.applyDiary(d, animate);
+      this.date = d.date;
+      return d;
+    },
+
+    invalidateStats() {
+      this.statsStale = true;
+      if (this.tab === 'stats') this.loadStats();
+    },
+
+    showToast(msg, emoji = '✅') {
+      this.toast.msg = msg;
+      this.toast.emoji = emoji;
+      this.toast.show = true;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { this.toast.show = false; }, 2800);
+    },
+
+    scrollTop() {
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+    },
+
+    /* ============================================================
+       ФОРМАТИРОВАНИЕ И МЕЛКИЕ ХЕЛПЕРЫ
+       ============================================================ */
+    fmt(n) {
+      const v = Math.round(Number(n) || 0);
+      return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009');
+    },
+    fmtWeight(v) {
+      return (Math.round((Number(v) || 0) * 10) / 10).toFixed(1).replace(/\.0$/, '').replace('.', ',');
+    },
+    waterLiters(ml) {
+      return ((Number(ml) || 0) / 1000).toFixed(1).replace('.', ',');
+    },
+    plural(n, forms) {
+      const a = Math.abs(Math.round(Number(n) || 0)) % 100;
+      const b = a % 10;
+      if (a > 10 && a < 20) return forms[2];
+      if (b > 1 && b < 5) return forms[1];
+      if (b === 1) return forms[0];
+      return forms[2];
+    },
+    sexLabel(s) { return s === 'female' ? 'Женщина' : (s === 'male' ? 'Мужчина' : '—'); },
+    activityLabels() { return ACTIVITY_LABELS; },
+
+    localCalc(o) {
+      const sex = o.sex === 'female' ? 'female' : 'male';
+      const age = Math.round(clampNum(o.age, 10, 100, 28));
+      const h = clampNum(o.height_cm, 100, 250, 175);
+      const w = clampNum(o.weight_kg, 25, 350, 75);
+      const act = ACTIVITY_LEVELS[o.activity_level] || ACTIVITY_LEVELS.moderate;
+      const goalKey = GOALS_META[o.goal] ? o.goal : 'maintain';
+      const goal = GOALS_META[goalKey];
+      const bmr = 10 * w + 6.25 * h - 5 * age + (sex === 'male' ? 5 : -161);
+      const tdee = bmr * act.factor;
+      let kcal = tdee * (1 + goal.adjust);
+      kcal = Math.max(kcal, sex === 'male' ? 1500 : 1200);
+      const ppk = (goalKey === 'lose' || goalKey === 'gain') ? 1.8 : 1.6;
+      const protein = w * ppk;
+      const fat = kcal * 0.28 / 9;
+      const carbs = Math.max(0, (kcal - protein * 4 - fat * 9) / 4);
+      let water = Math.round(w * 30 / 50) * 50;
+      water = Math.max(1500, Math.min(4000, water));
+      return {
+        bmr: Math.round(bmr), tdee: Math.round(tdee),
+        target_calories: Math.round(kcal), target_protein: Math.round(protein),
+        target_fat: Math.round(fat), target_carbs: Math.round(carbs),
+        water_goal_ml: water, activity_factor: act.factor, goal_adjust: goal.adjust,
+        protein_per_kg: ppk, formula: 'Миффлина-Сан Жеора',
+      };
+    },
+
+    greeting() {
+      const h = new Date().getHours();
+      if (h >= 5 && h < 12) return 'Доброе утро';
+      if (h >= 12 && h < 18) return 'Добрый день';
+      if (h >= 18 && h < 23) return 'Добрый вечер';
+      return 'Доброй ночи';
+    },
+
+    dateTitle() {
+      if (!this.diary) return '';
+      const d = this.date || this.diary.today;
+      const ds = parseISO(d);
+      const base = `${ds.getDate()} ${MONTHS_GEN[ds.getMonth()]}`;
+      if (d === this.diary.today) return 'Сегодня, ' + base;
+      if (d === addDays(this.diary.today, -1)) return 'Вчера, ' + base;
+      return `${WEEKDAYS_FULL[ds.getDay()]}, ${base}`;
+    },
+
+    todayPretty() {
+      if (!this.diary) return '';
+      const ds = parseISO(this.diary.today);
+      return `${ds.getDate()} ${MONTHS_GEN[ds.getMonth()]}`;
+    },
+
+    weekTitle() {
+      const days = this.diary && this.diary.week && this.diary.week.days;
+      if (!days || days.length < 7) return '';
+      const a = parseISO(days[0].date), b = parseISO(days[6].date);
+      if (a.getMonth() === b.getMonth()) return `${a.getDate()} – ${b.getDate()} ${MONTHS_GEN[b.getMonth()]}`;
+      return `${a.getDate()} ${MONTHS_SHORT[a.getMonth()]} – ${b.getDate()} ${MONTHS_SHORT[b.getMonth()]}`;
+    },
+
+    /* ============================================================
+       ОНБОРДИНГ
+       ============================================================ */
+    get showOnboarding() {
+      return !this.loading && !!this.diary && !this.fatalError && !this.diary.profile.onboarded;
+    },
+
+    initOnboardingFromProfile() {
+      const p = this.diary && this.diary.profile;
+      if (!p) return;
+      this.ob.sex = p.sex === 'female' ? 'female' : 'male';
+      this.ob.age = p.age || 28;
+      this.ob.height_cm = p.height_cm || 175;
+      this.ob.weight_kg = p.weight_kg || 75;
+      this.ob.activity_level = ACTIVITY_LEVELS[p.activity_level] ? p.activity_level : 'moderate';
+      this.ob.goal = GOALS_META[p.goal] ? p.goal : 'maintain';
+    },
+
+    get obPreview() { return this.localCalc(this.ob); },
+    get obRingC() { return 2 * Math.PI * 78; },
+
+    obSet(key, value) {
+      this.ob[key] = value;
+      this.obError = null;
+      this.haptic('selection');
+    },
+
+    obTouch() { this.obError = null; },
+
+    obValidate() {
+      const age = clampNum(this.ob.age, -1e9, 1e9, NaN);
+      const h = clampNum(this.ob.height_cm, -1e9, 1e9, NaN);
+      const w = clampNum(this.ob.weight_kg, -1e9, 1e9, NaN);
+      if (!isFinite(age) || !isFinite(h) || !isFinite(w)) { this.obError = 'Заполните все поля'; return false; }
+      if (age < 10 || age > 100) { this.obError = 'Возраст должен быть от 10 до 100 лет'; return false; }
+      if (h < 100 || h > 250) { this.obError = 'Рост должен быть от 100 до 250 см'; return false; }
+      if (w < 25 || w > 350) { this.obError = 'Вес должен быть от 25 до 350 кг'; return false; }
+      this.ob.age = Math.round(age);
+      this.ob.height_cm = Math.round(h);
+      this.ob.weight_kg = Math.round(w * 10) / 10;
+      this.obError = null;
+      return true;
+    },
+
+    obScrollTop() {
+      try { const el = document.querySelector('.ob-wrap'); if (el) el.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+    },
+
+    obNext() {
+      if (this.ob.step === 0) {
+        this.ob.step = 1; this.obError = null; this.haptic('light'); this.obScrollTop(); return;
+      }
+      if (this.ob.step === 1) {
+        if (!this.obValidate()) { this.haptic('error'); return; }
+        this.ob.step = 2; this.haptic('light'); this.obScrollTop(); return;
+      }
+      if (this.ob.step === 2) {
+        this.ob.step = 3; this.haptic('medium'); this.obScrollTop(); return;
+      }
+    },
+
+    obBack() {
+      if (this.ob.step > 0) {
+        this.ob.step -= 1; this.obError = null; this.haptic('light'); this.obScrollTop();
+      }
+    },
+
+    async finishOnboarding() {
+      if (this.obSaving) return;
+      if (!this.obValidate()) { this.haptic('error'); this.ob.step = 1; return; }
+      this.obSaving = true;
+      try {
+        const res = await this.api('/api/profile', {
+          method: 'PUT',
+          body: {
+            sex: this.ob.sex, age: this.ob.age, height_cm: this.ob.height_cm, weight_kg: this.ob.weight_kg,
+            activity_level: this.ob.activity_level, goal: this.ob.goal,
+          },
+        });
+        const d = await this.api('/api/diary');
+        this.date = d.date;
+        this.applyDiary(d, true);
+        this.tab = 'diary';
+        this.haptic('success');
+        this.showToast('Норма рассчитана — ведите дневник!', '🎉');
+      } catch (e) {
+        this.obError = e.message || 'Не удалось сохранить профиль';
+        this.haptic('error');
+      } finally {
+        this.obSaving = false;
+      }
+    },
+
+    /* ============================================================
+       ДНЕВНИК: ГЕРОЙ-КАРТА, КАЛЕНДАРЬ, МЕЛКИЕ ГЕТТЕРЫ
+       ============================================================ */
+    ringPct() {
+      if (!this.diary) return 0;
+      const t = this.diary.targets.calories || 1;
+      return Math.min(1, Math.max(0, this.diary.totals.calories / t));
+    },
+    ringOffset() {
+      return this.anim ? this.ringC * (1 - this.ringPct()) : this.ringC;
+    },
+    ringStroke() {
+      if (this.heroOver()) return 'url(#ringGradOver)';
+      if (this.ringPct() >= 0.985) return 'url(#ringGradDone)';
+      return 'url(#ringGrad)';
+    },
+    heroOver() { return !!this.diary && this.diary.remaining_calories < 0; },
+
+    get macroRows() {
+      if (!this.diary) return [];
+      const t = this.diary.totals, g = this.diary.targets;
+      return [
+        { key: 'protein', name: 'Белки', color: '#3B82F6', value: t.protein, target: g.protein },
+        { key: 'fat', name: 'Жиры', color: '#F59E0B', value: t.fat, target: g.fat },
+        { key: 'carbs', name: 'Углеводы', color: '#10B981', value: t.carbs, target: g.carbs },
+      ].map((m) => ({
+        ...m,
+        pct: m.target > 0 ? Math.min(100, Math.round(m.value / m.target * 100)) : 0,
+        over: m.target > 0 && m.value > m.target * 1.03,
+      }));
+    },
+
+    scoreColor() {
+      const s = (this.diary && this.diary.nutrition_score && this.diary.nutrition_score.score) || 0;
+      if (s >= 85) return '#84CC16';
+      if (s >= 65) return '#F59E0B';
+      if (s > 0) return '#FF6B3D';
+      return 'var(--ring-track)';
+    },
+    scoreOffset() {
+      const s = (this.diary && this.diary.nutrition_score && this.diary.nutrition_score.score) || 0;
+      return this.anim ? this.scoreC * (1 - s / 100) : this.scoreC;
+    },
+    scoreBadgeStyle() {
+      const s = (this.diary && this.diary.nutrition_score && this.diary.nutrition_score.score) || 0;
+      if (s >= 85) return 'background: rgba(132,204,22,.18); color: var(--lime-ink)';
+      if (s >= 65) return 'background: rgba(245,158,11,.18); color: var(--amber)';
+      if (s > 0) return 'background: rgba(255,107,61,.14); color: var(--coral)';
+      return 'background: var(--chip); color: var(--muted)';
+    },
+    openScore() { this.sheet = 'score'; this.haptic('light'); },
+    scoreBreakdown() {
+      const b = (this.diary && this.diary.nutrition_score && this.diary.nutrition_score.breakdown) || {};
+      return [
+        { key: 'balance', label: 'Баланс БЖУ', hint: 'Пропорции белков, жиров и углеводов относительно цели', value: b.balance || 0, max: 60, color: '#3B82F6' },
+        { key: 'calories', label: 'Калории', hint: 'Близость съеденного к дневной норме', value: b.calories || 0, max: 25, color: '#FF6B3D' },
+        { key: 'protein', label: 'Белок', hint: 'Выполнение цели по белку', value: b.protein || 0, max: 15, color: '#10B981' },
+      ];
+    },
+
+    totalItemsCount() {
+      if (!this.diary) return 0;
+      return this.diary.meals.reduce((s, m) => s + m.items.length, 0);
+    },
+
+    mealSubtitle(m) {
+      const n = m.items.length;
+      return `${n} ${this.plural(n, ['блюдо', 'блюда', 'блюд'])} · Б ${this.fmt(m.totals.protein)} · Ж ${this.fmt(m.totals.fat)} · У ${this.fmt(m.totals.carbs)}`;
+    },
+
+    toggleMeal(key) {
+      this.expanded[key] = !this.expanded[key];
+      this.haptic('selection');
+    },
+
+    statusDotStyle(d) {
+      const selected = d.date === this.date;
+      if (selected) return `background: ${d.has_logs ? '#fff' : 'rgba(255,255,255,.5)'}`;
+      if (d.status === 'goal') return `background: ${this.dark ? '#C8F53F' : '#65A30D'}`;
+      if (d.status === 'over') return 'background: #FF6B3D';
+      if (d.status === 'partial') return 'background: #3B82F6';
+      return 'background: var(--ring-track)';
+    },
+
+    itemEmoji(item) {
+      if (item.source === 'approx') return '🎯';
+      if (item.source === 'ai') return '✨';
+      if (item.source === 'local') return '🍽';
+      return '🍽';
+    },
+
+    itemMeta(item) {
+      return `${this.fmtWeight(item.grams)} г · Б ${this.fmt(item.protein)} · Ж ${this.fmt(item.fat)} · У ${this.fmt(item.carbs)}`;
+    },
+
+    async selectDate(d) {
+      if (!this.diary) return;
+      if (d > this.diary.today) {
+        this.haptic('warning');
+        this.showToast('Нельзя выбрать будущую дату', '📅');
+        return;
+      }
+      if (d === this.date) return;
+      this.swipedId = null;
+      this.date = d;
+      this.haptic('selection');
+      try {
+        await this.reloadDiary(true);
+        this.scrollTop();
+      } catch (e) {
+        this.showToast(e.message || 'Не удалось загрузить день', '⚠️');
+      }
+    },
+
+    async shiftWeek(dir) {
+      if (!this.diary) return;
+      let target = addDays(this.date, dir * 7);
+      if (target > this.diary.today) {
+        if (this.date === this.diary.today) return;
+        target = this.diary.today;
+      }
+      await this.selectDate(target);
+    },
+
+    goToday() {
+      if (this.diary && this.date !== this.diary.today) {
+        this.haptic('light');
+        this.selectDate(this.diary.today);
+      }
+    },
+
+    openTab(t) {
+      if (this.tab === t) { this.scrollTop(); return; }
+      this.tab = t;
+      this.sheet = null;
+      this.swipedId = null;
+      this.haptic('selection');
+      this.scrollTop();
+      if (t === 'stats') this.loadStats();
+    },
+
+    /* ---------- серия дней ---------- */
+    streakFlameSize() {
+      const s = (this.diary && this.diary.streak.current) || 0;
+      return 15 + Math.min(11, s * 1.5);
+    },
+    streakStyle() {
+      const s = (this.diary && this.diary.streak.current) || 0;
+      let style = 'background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow);';
+      if (s >= 3) style += ' box-shadow: 0 0 0 1.5px rgba(200,245,63,.55), 0 8px 20px -10px rgba(200,245,63,.55);';
+      return style;
+    },
+    streakHint() {
+      const s = this.diary.streak;
+      if (s.current === 0 && s.best === 0) return 'Запишите первый приём пищи сегодня — и серия начнётся!';
+      if (!s.logged_today) return `Вчера серия была ${s.current} ${this.plural(s.current, ['день', 'дня', 'дней'])}. Запишите еду сегодня, чтобы не потерять огонёк!`;
+      if (s.current >= s.best && s.current >= 3) return 'Вы на лучшей серии! Отличная привычка — продолжайте в том же духе.';
+      return 'Так держать! Каждый день с записями увеличивает серию.';
+    },
+    openStreak() { this.sheet = 'streak'; this.haptic('light'); },
+
+    /* ---------- вода ---------- */
+    waterPct() {
+      if (!this.diary) return 0;
+      const g = this.diary.water.goal_ml || 1;
+      return Math.min(100, Math.round(this.diary.water.total_ml / g * 100));
+    },
+    waterHint() {
+      const w = this.diary.water;
+      if (w.total_ml <= 0) return 'Выпейте первый стакан воды 💧';
+      if (w.total_ml < w.goal_ml) return `Осталось ${this.fmt(w.goal_ml - w.total_ml)} мл до цели`;
+      return 'Цель выполнена — отличная гидратация! 💧';
+    },
+    async addWater() {
+      if (this.waterBusy) return;
+      const goal = this.diary.water.goal_ml;
+      const before = this.diary.water.total_ml;
+      const future = this.date > this.diary.today;
+      if (future) { this.showToast('Нельзя добавить воду на будущую дату', '📅'); return; }
+      this.waterBusy = true;
+      try {
+        const res = await this.api('/api/water', { method: 'POST', body: { date: this.date, amount_ml: 250 } });
+        this.applyDiary(res.diary, false);
+        this.waterSplash = false;
+        this.$nextTick(() => { this.waterSplash = true; setTimeout(() => { this.waterSplash = false; }, 650); });
+        if (before < goal && this.diary.water.total_ml >= goal) {
+          this.haptic('success');
+          this.showToast('Цель по воде достигнута!', '🏆');
+        } else {
+          this.haptic('medium');
+        }
+      } catch (e) {
+        this.haptic('error');
+        this.showToast(e.message || 'Не удалось сохранить воду', '⚠️');
+      } finally {
+        this.waterBusy = false;
+      }
+    },
+    async undoWater() {
+      if (this.waterBusy || this.diary.water.total_ml <= 0) return;
+      this.waterBusy = true;
+      try {
+        const res = await this.api('/api/water/undo', { method: 'POST', body: { date: this.date } });
+        this.applyDiary(res.diary, false);
+        this.haptic('light');
+      } catch (e) {
+        this.showToast(e.message || 'Не удалось изменить воду', '⚠️');
+      } finally {
+        this.waterBusy = false;
+      }
+    },
+
+    /* ---------- свайпы по строкам дневника ---------- */
+    swipeStart(e, item) {
+      const t = e.touches[0];
+      this.touchStartX = t.clientX; this.touchStartY = t.clientY;
+      this.touchItemId = item.id;
+      this.dragBase = this.swipedId === item.id ? -92 : 0;
+      this.dragId = null; this.dragX = 0; this.dragAxis = null;
+      this.suppressClick = false;
+    },
+    swipeMove(e, item) {
+      if (this.touchItemId !== item.id) return;
+      const t = e.touches[0];
+      const dx = t.clientX - this.touchStartX, dy = t.clientY - this.touchStartY;
+      if (!this.dragAxis) {
+        if (Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy)) { this.dragAxis = 'x'; this.dragId = item.id; }
+        else if (Math.abs(dy) > 7) { this.dragAxis = 'y'; return; }
+        else return;
+      }
+      if (this.dragAxis !== 'x') return;
+      this.suppressClick = true;
+      const raw = this.dragBase + dx;
+      this.dragX = raw > 0 ? raw * 0.2 : Math.max(-108, raw);
+    },
+    swipeEnd(item) {
+      if (this.touchItemId !== item.id) return;
+      if (this.dragAxis === 'x') {
+        const open = this.dragX < -42;
+        this.swipedId = open ? item.id : null;
+        if (open) this.haptic('light');
+      }
+      this.dragId = null; this.dragX = 0; this.dragAxis = null; this.touchItemId = null;
+      if (this.suppressClick) setTimeout(() => { this.suppressClick = false; }, 90);
+    },
+    swipeStyle(item) {
+      if (this.dragId === item.id) return `transform: translateX(${this.dragX}px)`;
+      return `transform: translateX(${this.swipedId === item.id ? -92 : 0}px)`;
+    },
+    onRowClick(item) {
+      if (this.suppressClick) return;
+      if (this.swipedId != null) { this.swipedId = null; return; }
+      this.openEdit(item);
+    },
+
+    /* ============================================================
+       ДОБАВЛЕНИЕ ЕДЫ: ШТОРКА, AI, ПОИСК, «ПРИМЕРНО»
+       ============================================================ */
+    defaultMeal() {
+      const h = new Date().getHours();
+      if (h >= 4 && h < 11) return 'breakfast';
+      if (h >= 11 && h < 16) return 'lunch';
+      if (h >= 16 && h < 21) return 'dinner';
+      return 'snack';
+    },
+
+    openAdd(meal) {
+      if (!this.diary) return;
+      this.addMeal = meal || this.defaultMeal();
+      this.addTab = 'ai';
+      this.addSession++;
+      this.aiText = '';
+      this.aiResults = null;
+      this.aiError = null;
+      this.aiLoading = false;
+      this.photoLoading = false;
+      this.clearPhoto(true);
+      this.pickedFood = null;
+      this.pickedGrams = 100;
+      this.customOpen = false;
+      this.customError = null;
+      this.savingAdd = false;
+      this.foodQuery = '';
+      this.foodCategory = 'Все';
+      this.swipedId = null;
+      this.sheet = 'add';
+      this.haptic('light');
+      if (!this.presets.length) this.loadPresets();
+      this.loadFoods();
+    },
+
+    closeSheet() {
+      if (!this.sheet) return;
+      this.sheet = null;
+      this.addSession++;
+      this.addLoadingReset();
+      this.customOpen = false;
+      this.clearPhoto(true);
+      this.haptic('light');
+    },
+
+    addLoadingReset() {
+      this.aiLoading = false;
+      this.photoLoading = false;
+      this.savingAdd = false;
+    },
+
+    setAddMeal(m) { this.addMeal = m; this.haptic('selection'); },
+
+    setAddTab(t) {
+      this.addTab = t;
+      this.haptic('selection');
+      this.$nextTick(() => { try { if (this.$refs.addScroll) this.$refs.addScroll.scrollTop = 0; } catch (e) {} });
+      if (t === 'search' && !this.foods.length) this.loadFoods();
+      if (t === 'approx' && !this.presets.length) this.loadPresets();
+    },
+
+    addMealTitle() { return MEAL_TITLES[this.addMeal] || 'Приём пищи'; },
+
+    /* ---------- AI: текст и фото ---------- */
+    clearPhoto(silent = false) {
+      if (this.photoPreview) {
+        try { URL.revokeObjectURL(this.photoPreview); } catch (e) {}
+      }
+      this.photoPreview = null;
+      if (!silent) { this.aiResults = null; this.aiError = null; }
+      try { if (this.$refs.photoInput) this.$refs.photoInput.value = ''; } catch (e) {}
+    },
+
+    pickPhoto() {
+      if (this.aiLoading || this.photoLoading) return;
+      this.haptic('light');
+      try { this.$refs.photoInput.click(); } catch (e) {}
+    },
+
+    onPhotoPick(event) {
+      const input = event.target;
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (!file.type || !file.type.startsWith('image/')) {
+        this.showToast('Выберите изображение', '⚠️');
+        input.value = '';
+        return;
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        this.showToast('Фото больше 8 МБ — выберите поменьше', '⚠️');
+        this.haptic('error');
+        input.value = '';
+        return;
+      }
+      this.clearPhoto(true);
+      this.aiResults = null;
+      this.aiError = null;
+      this.aiText = '';
+      this.photoPreview = URL.createObjectURL(file);
+      input.value = '';
+      this.runAiPhoto(file);
+    },
+
+    async runAiPhoto(file) {
+      const session = ++this.addSession;
+      this.photoLoading = true;
+      this.aiError = null;
+      try {
+        const fd = new FormData();
+        fd.append('file', file, file.name || 'photo.jpg');
+        const res = await this.api('/api/ai/photo', { method: 'POST', body: fd });
+        if (session !== this.addSession) return;
+        this.photoLoading = false;
+        this.setAiResults(res, 'photo');
+        this.haptic(res.source === 'ai' ? 'success' : 'light');
+      } catch (e) {
+        if (session !== this.addSession) return;
+        this.photoLoading = false;
+        this.aiError = e.message || 'Не удалось распознать фото';
+        this.haptic('error');
+      }
+    },
+
+    async runAiParse() {
+      const text = (this.aiText || '').trim();
+      if (!text) { this.showToast('Опишите, что вы съели', '✍️'); return; }
+      if (this.aiLoading || this.photoLoading) return;
+      const session = ++this.addSession;
+      this.aiLoading = true;
+      this.aiError = null;
+      this.aiResults = null;
+      this.clearPhoto(true);
+      this.haptic('light');
+      try {
+        const res = await this.api('/api/ai/parse', { method: 'POST', body: { text } });
+        if (session !== this.addSession) return;
+        this.aiLoading = false;
+        this.setAiResults(res, 'text');
+        this.haptic(res.source === 'ai' ? 'success' : 'light');
+      } catch (e) {
+        if (session !== this.addSession) return;
+        this.aiLoading = false;
+        this.aiError = e.message || 'Не удалось разобрать описание';
+        this.haptic('error');
+      }
+    },
+
+    setAiResults(res, kind) {
+      const items = (res.items || []).map((it, i) => {
+        const item = {
+          key: 'it_' + Date.now() + '_' + i,
+          name: String(it.name || 'Продукт').slice(0, 119),
+          grams: Math.max(1, Math.round(Number(it.grams) || 100)),
+          kcal100: clampNum(it.kcal100, 0, 900, 0),
+          protein100: clampNum(it.protein100, 0, 100, 0),
+          fat100: clampNum(it.fat100, 0, 100, 0),
+          carbs100: clampNum(it.carbs100, 0, 100, 0),
+          source: it.source || res.source || 'ai',
+          estimated: !!it.estimated,
+          _sel: true,
+          calories: 0, protein: 0, fat: 0, carbs: 0,
+        };
+        this.recalcItem(item);
+        return item;
+      });
+      let note = res.note || null;
+      if (res.source === 'local' && !note) note = 'Разобрано локальным парсером — проверьте названия и граммовки.';
+      this.aiResults = {
+        kind,
+        items,
+        source: res.source || 'local',
+        note,
+        message: res.message || (items.length ? null : 'Не удалось распознать продукты. Опишите блюдо иначе или найдите его в базе.'),
+      };
+    },
+
+    aiSourceLabel() {
+      if (!this.aiResults) return '';
+      return this.aiResults.source === 'ai' ? '✨ Нейросеть' : 'Локальный парсер';
+    },
+
+    recalcItem(it) {
+      const g = clampNum(it.grams, 0, 5000, 0);
+      it.grams = g;
+      it.calories = Math.round(it.kcal100 * g / 100);
+      it.protein = round1(it.protein100 * g / 100);
+      it.fat = round1(it.fat100 * g / 100);
+      it.carbs = round1(it.carbs100 * g / 100);
+    },
+
+    toggleAiItem(it) { it._sel = !it._sel; this.haptic('selection'); },
+
+    stepAiGrams(it, delta) {
+      let g = Math.round(Number(it.grams) || 0) + delta;
+      g = Math.min(5000, Math.max(5, g));
+      it.grams = g;
+      this.recalcItem(it);
+      this.haptic('selection');
+    },
+
+    aiSelected() {
+      if (!this.aiResults) return [];
+      return this.aiResults.items.filter((it) => it._sel && it.grams > 0);
+    },
+
+    aiTotal() {
+      const sel = this.aiSelected();
+      return {
+        calories: Math.round(sel.reduce((s, it) => s + (Number(it.calories) || 0), 0)),
+        protein: round1(sel.reduce((s, it) => s + (Number(it.protein) || 0), 0)),
+        fat: round1(sel.reduce((s, it) => s + (Number(it.fat) || 0), 0)),
+        carbs: round1(sel.reduce((s, it) => s + (Number(it.carbs) || 0), 0)),
+      };
+    },
+
+    async confirmAiAdd() {
+      if (this.savingAdd) return;
+      const sel = this.aiSelected();
+      if (!sel.length) { this.showToast('Выберите хотя бы один продукт', '☝️'); return; }
+      this.savingAdd = true;
+      try {
+        const items = sel.map((it) => ({
+          name: it.name.slice(0, 120),
+          grams: Math.max(1, Math.round(it.grams)),
+          kcal100: clampNum(it.kcal100, 0, 900, 0),
+          protein100: clampNum(it.protein100, 0, 100, 0),
+          fat100: clampNum(it.fat100, 0, 100, 0),
+          carbs100: clampNum(it.carbs100, 0, 100, 0),
+          source: ['ai', 'local', 'approx', 'search'].includes(it.source) ? it.source : 'ai',
+        }));
+        const res = await this.api('/api/food-logs/batch', { method: 'POST', body: { date: this.date, meal: this.addMeal, items } });
+        this.afterAdd(res.diary, this.aiTotal().calories, 'Добавлено в «' + this.addMealTitle() + '»');
+      } catch (e) {
+        this.savingAdd = false;
+        this.haptic('error');
+        this.showToast(e.message || 'Не удалось добавить', '⚠️');
+      }
+    },
+
+    afterAdd(diary, kcal, prefix) {
+      const meal = this.addMeal;
+      this.applyDiary(diary, false);
+      this.expanded[meal] = true;
+      this.sheet = null;
+      this.addSession++;
+      this.addLoadingReset();
+      this.clearPhoto(true);
+      this.swipedId = null;
+      this.haptic('success');
+      this.showToast(`${prefix}: ${this.fmt(kcal)} ккал`, '✅');
+      this.invalidateStats();
+    },
+
+    /* ---------- поиск по базе ---------- */
+    async loadFoods() {
+      const reqId = ++foodReqSeq;
+      this.foodLoading = true;
+      try {
+        const params = new URLSearchParams();
+        if (this.foodQuery && this.foodQuery.trim()) params.set('q', this.foodQuery.trim());
+        if (this.foodCategory && this.foodCategory !== 'Все') params.set('category', this.foodCategory);
+        const qs = params.toString();
+        const res = await this.api('/api/foods' + (qs ? '?' + qs : ''));
+        if (reqId !== foodReqSeq) return;
+        this.foods = res.items || [];
+        this.foodCategories = res.categories || ['Все'];
+        this.foodTotal = res.total || this.foods.length;
+      } catch (e) {
+        if (reqId === foodReqSeq) {
+          this.foods = [];
+          this.showToast(e.message || 'Не удалось загрузить базу продуктов', '⚠️');
+        }
+      } finally {
+        if (reqId === foodReqSeq) this.foodLoading = false;
+      }
+    },
+
+    onFoodQueryInput() {
+      clearTimeout(foodTimer);
+      foodTimer = setTimeout(() => { this.loadFoods(); }, 180);
+    },
+
+    clearFoodQuery() {
+      this.foodQuery = '';
+      clearTimeout(foodTimer);
+      this.haptic('light');
+      this.loadFoods();
+    },
+
+    setFoodCategory(c) {
+      if (this.foodCategory === c) return;
+      this.foodCategory = c;
+      this.pickedFood = null;
+      this.haptic('selection');
+      this.loadFoods();
+    },
+
+    pickFood(f) {
+      this.pickedFood = f;
+      this.pickedGrams = Math.round(Number(f.default_grams) || 100);
+      this.haptic('light');
+      this.$nextTick(() => {
+        try {
+          const el = this.$refs.portionPanel;
+          if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch (e) {}
+      });
+    },
+
+    portionChips(f) {
+      if (!f) return [];
+      const out = [];
+      const seen = new Set();
+      const add = (grams, label) => {
+        const g = Math.max(1, Math.round(Number(grams) || 0));
+        if (!g || seen.has(g)) return;
+        seen.add(g);
+        out.push({ grams: g, label });
+      };
+      if (f.piece_grams) add(f.piece_grams, '1 шт · ' + Math.round(f.piece_grams) + ' г');
+      if (f.slice_grams) add(f.slice_grams, 'Ломтик · ' + Math.round(f.slice_grams) + ' г');
+      if (f.default_grams) add(f.default_grams, 'Порция · ' + Math.round(f.default_grams) + ' г');
+      add(100, '100 г');
+      if (out.length < 5) add(50, '50 г');
+      if (out.length < 5 && !seen.has(200)) add(200, '200 г');
+      return out.slice(0, 5);
+    },
+
+    stepPicked(delta) {
+      const cur = clampNum(this.pickedGrams, 0, 5000, 100);
+      this.pickedGrams = Math.min(5000, Math.max(5, Math.round(cur + delta)));
+      this.haptic('selection');
+    },
+
+    pickedPreview() {
+      const f = this.pickedFood;
+      const g = clampNum(this.pickedGrams, 0, 5000, 0);
+      if (!f) return { calories: 0, protein: 0, fat: 0, carbs: 0 };
+      return {
+        calories: Math.round(f.kcal * g / 100),
+        protein: round1(f.protein * g / 100),
+        fat: round1(f.fat * g / 100),
+        carbs: round1(f.carbs * g / 100),
+      };
+    },
+
+    async confirmPick() {
+      if (this.savingAdd || !this.pickedFood) return;
+      const f = this.pickedFood;
+      const rawG = parseFloat(String(this.pickedGrams).replace(',', '.'));
+      if (!isFinite(rawG) || rawG <= 0) { this.showToast('Укажите вес порции', '⚖️'); return; }
+      const g = Math.min(5000, Math.max(1, Math.round(rawG)));
+      this.savingAdd = true;
+      try {
+        const res = await this.api('/api/food-logs', {
+          method: 'POST',
+          body: {
+            date: this.date, meal: this.addMeal, name: f.name.slice(0, 120), grams: g,
+            kcal100: clampNum(f.kcal, 0, 900, 0), protein100: clampNum(f.protein, 0, 100, 0),
+            fat100: clampNum(f.fat, 0, 100, 0), carbs100: clampNum(f.carbs, 0, 100, 0),
+            source: 'search',
+          },
+        });
+        this.afterAdd(res.diary, Math.round(f.kcal * g / 100), 'Добавлено в «' + this.addMealTitle() + '»');
+      } catch (e) {
+        this.savingAdd = false;
+        this.haptic('error');
+        this.showToast(e.message || 'Не удалось добавить продукт', '⚠️');
+      }
+    },
+
+    openCustom() {
+      this.customForm = { name: (this.foodQuery || '').trim().slice(0, 80), kcal100: '', protein100: '', fat100: '', carbs100: '' };
+      this.customError = null;
+      this.customOpen = true;
+      this.haptic('light');
+    },
+
+    async saveCustom() {
+      if (this.customSaving) return;
+      const name = (this.customForm.name || '').trim();
+      if (!name) { this.customError = 'Введите название продукта'; return; }
+      const nums = ['kcal100', 'protein100', 'fat100', 'carbs100'].map((k) => parseFloat(String(this.customForm[k]).replace(',', '.')));
+      if (nums.some((n) => !isFinite(n))) { this.customError = 'Заполните калории и БЖУ на 100 г'; this.haptic('error'); return; }
+      const [kcal, p, f, c] = nums;
+      if (kcal < 0 || kcal > 900 || p < 0 || p > 100 || f < 0 || f > 100 || c < 0 || c > 100) {
+        this.customError = 'Проверьте значения: ккал 0–900, БЖУ 0–100 г на 100 г';
+        this.haptic('error');
+        return;
+      }
+      this.customSaving = true;
+      this.customError = null;
+      try {
+        const res = await this.api('/api/foods/custom', { method: 'POST', body: { name, kcal100: kcal, protein100: p, fat100: f, carbs100: c } });
+        this.customSaving = false;
+        this.customOpen = false;
+        this.foodQuery = '';
+        this.foodCategory = 'Все';
+        await this.loadFoods();
+        this.pickedFood = res.item;
+        this.pickedGrams = 100;
+        this.haptic('success');
+        this.showToast('Продукт сохранён — укажите порцию', '⭐️');
+        this.$nextTick(() => {
+          try {
+            const el = this.$refs.portionPanel;
+            if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          } catch (e) {}
+        });
+      } catch (e) {
+        this.customSaving = false;
+        this.customError = e.message || 'Не удалось сохранить продукт';
+        this.haptic('error');
+      }
+    },
+
+    async deleteCustom(f) {
+      if (!f || !f.db_id) return;
+      try {
+        await this.api('/api/foods/custom/' + f.db_id, { method: 'DELETE' });
+        if (this.pickedFood && this.pickedFood.id === f.id) this.pickedFood = null;
+        this.haptic('warning');
+        this.showToast('Продукт удалён из «Моих продуктов»', '🗑');
+        await this.loadFoods();
+      } catch (e) {
+        this.showToast(e.message || 'Не удалось удалить продукт', '⚠️');
+      }
+    },
+
+    /* ---------- режим «Примерно» ---------- */
+    async loadPresets() {
+      if (this.presetsLoading) return;
+      this.presetsLoading = true;
+      try {
+        const res = await this.api('/api/approximate');
+        this.presets = res.presets || [];
+      } catch (e) {
+        this.presets = [];
+      } finally {
+        this.presetsLoading = false;
+      }
+    },
+
+    async addPreset(p) {
+      if (this.savingAdd) return;
+      this.savingAdd = true;
+      try {
+        const res = await this.api('/api/food-logs', {
+          method: 'POST',
+          body: {
+            date: this.date, meal: this.addMeal, name: p.name, grams: p.grams,
+            kcal100: clampNum(p.kcal100, 0, 900, 0), protein100: clampNum(p.protein100, 0, 100, 0),
+            fat100: clampNum(p.fat100, 0, 100, 0), carbs100: clampNum(p.carbs100, 0, 100, 0),
+            source: 'approx',
+          },
+        });
+        this.afterAdd(res.diary, p.kcal, `${p.emoji} ${p.name} → «${this.addMealTitle()}»`);
+      } catch (e) {
+        this.savingAdd = false;
+        this.haptic('error');
+        this.showToast(e.message || 'Не удалось добавить', '⚠️');
+      }
+    },
+
+    /* ============================================================
+       РЕДАКТИРОВАНИЕ И УДАЛЕНИЕ ЗАПИСЕЙ
+       ============================================================ */
+    openEdit(item) {
+      const g = Math.max(1, Math.round(Number(item.grams) || 100));
+      this.edit = {
+        open: true, id: item.id, name: item.name, grams: g, origGrams: g, meal: item.meal,
+        kcal100: Number(item.kcal100) || 0, protein100: Number(item.protein100) || 0,
+        fat100: Number(item.fat100) || 0, carbs100: Number(item.carbs100) || 0, saving: false,
+      };
+      this.sheet = 'edit';
+      this.haptic('light');
+    },
+
+    recalcEdit() { this.haptic('selection'); },
+
+    stepEdit(delta) {
+      const cur = clampNum(this.edit.grams, 0, 5000, 100);
+      this.edit.grams = Math.min(5000, Math.max(1, Math.round(cur + delta)));
+      this.haptic('selection');
+    },
+
+    editCalc() {
+      const e = this.edit;
+      const g = clampNum(e.grams, 0, 5000, 0);
+      return {
+        calories: Math.round(e.kcal100 * g / 100),
+        protein: round1(e.protein100 * g / 100),
+        fat: round1(e.fat100 * g / 100),
+        carbs: round1(e.carbs100 * g / 100),
+      };
+    },
+
+    async saveEdit() {
+      const e = this.edit;
+      if (e.saving) return;
+      const rawG = parseFloat(String(e.grams).replace(',', '.'));
+      const name = (e.name || '').trim();
+      if (!isFinite(rawG) || rawG <= 0 || !name) { this.showToast('Укажите название и вес порции', '✍️'); return; }
+      e.saving = true;
+      try {
+        const res = await this.api('/api/food-logs/' + e.id, { method: 'PATCH', body: { grams: Math.min(5000, Math.max(1, Math.round(rawG))), meal: e.meal, name: name.slice(0, 120) } });
+        this.applyDiary(res.diary, false);
+        this.expanded[e.meal] = true;
+        this.sheet = null;
+        this.swipedId = null;
+        e.saving = false;
+        this.haptic('success');
+        this.showToast('Запись обновлена', '✅');
+        this.invalidateStats();
+      } catch (err) {
+        e.saving = false;
+        this.haptic('error');
+        this.showToast(err.message || 'Не удалось сохранить изменения', '⚠️');
+      }
+    },
+
+    async deleteEdit() {
+      const e = this.edit;
+      if (e.saving) return;
+      e.saving = true;
+      try {
+        await this.doDelete(e.id);
+        e.saving = false;
+        this.sheet = null;
+      } catch (err) {
+        e.saving = false;
+        this.haptic('error');
+        this.showToast(err.message || 'Не удалось удалить запись', '⚠️');
+      }
+    },
+
+    async doDelete(id) {
+      const res = await this.api('/api/food-logs/' + id, { method: 'DELETE' });
+      this.applyDiary(res.diary, false);
+      this.swipedId = null;
+      this.haptic('warning');
+      this.showToast('Запись удалена', '🗑');
+      this.invalidateStats();
+    },
+
+    async deleteItem(item) {
+      if (deleting) return;
+      deleting = true;
+      try { await this.doDelete(item.id); }
+      catch (e) { this.haptic('error'); this.showToast(e.message || 'Не удалось удалить', '⚠️'); }
+      finally { deleting = false; }
+    },
+
+    /* ============================================================
+       ВЕС
+       ============================================================ */
+    openWeight() {
+      const w = this.diary.weight;
+      let cur = w.today_weight != null ? w.today_weight : (w.current != null ? w.current : this.diary.profile.weight_kg);
+      this.wForm = { value: cur != null && cur !== '' ? String(cur) : '', saving: false, error: null };
+      this.sheet = 'weight';
+      this.haptic('light');
+    },
+
+    stepWeight(delta) {
+      const fallback = this.diary.weight.current || this.diary.profile.weight_kg || 70;
+      const cur = clampNum(this.wForm.value, 20, 400, fallback);
+      const next = Math.min(400, Math.max(20, Math.round((cur + delta) * 10) / 10));
+      this.wForm.value = String(next);
+      this.wForm.error = null;
+      this.haptic('selection');
+    },
+
+    async saveWeight() {
+      const f = this.wForm;
+      if (f.saving) return;
+      const raw = parseFloat(String(f.value).replace(',', '.'));
+      if (!isFinite(raw)) { f.error = 'Введите вес, например 75,4'; return; }
+      if (raw < 20 || raw > 400) { f.error = 'Вес должен быть от 20 до 400 кг'; return; }
+      const val = Math.round(raw * 10) / 10;
+      f.saving = true;
+      f.error = null;
+      try {
+        const res = await this.api('/api/weight', { method: 'POST', body: { date: this.diary.today, weight_kg: val } });
+        if (res.diary.date === this.date) this.applyDiary(res.diary, false);
+        else await this.reloadDiary(false);
+        this.sheet = null;
+        f.saving = false;
+        this.haptic('success');
+        this.showToast('Вес обновлён: ' + this.fmtWeight(val) + ' кг', '⚖️');
+        this.invalidateStats();
+      } catch (e) {
+        f.saving = false;
+        f.error = e.message || 'Не удалось сохранить вес';
+        this.haptic('error');
+      }
+    },
+
+    weightDelta() {
+      const hist = (this.diary && this.diary.weight && this.diary.weight.history) || [];
+      const vals = hist.map((h) => h.weight_kg).filter((v) => v != null);
+      if (vals.length < 2) return null;
+      const diff = round1(vals[vals.length - 1] - vals[0]);
+      return Math.abs(diff) < 0.05 ? null : diff;
+    },
+
+    weightDeltaLabel() {
+      const d = this.weightDelta();
+      if (d == null) return '';
+      return (d > 0 ? '+' : '−') + this.fmtWeight(Math.abs(d)) + ' кг';
+    },
+
+    weightDeltaStyle() {
+      const d = this.weightDelta();
+      return d > 0 ? 'background: rgba(245,158,11,.16); color: var(--amber)' : 'background: rgba(16,185,129,.16); color: var(--green)';
+    },
+
+    weightHint() {
+      const w = this.diary.weight;
+      if (w.today_logged) return 'Сегодня записано: ' + this.fmtWeight(w.today_weight) + ' кг';
+      if (w.current != null) return 'Запишите вес за сегодня, чтобы следить за динамикой';
+      return 'Запишите вес, чтобы видеть динамику';
+    },
+
+    miniWeight() {
+      const hist = (this.diary && this.diary.weight && this.diary.weight.history) || [];
+      const vals = hist.map((h) => h.weight_kg).filter((v) => v != null);
+      if (!vals.length) return { empty: true, path: '', area: '', dots: '', guide: '' };
+      const W = 300, H = 78, padX = 14, padTop = 14, padBot = 12;
+      const min = Math.min(...vals), max = Math.max(...vals);
+      const span = Math.max(0.8, max - min + 0.8);
+      const mid = (min + max) / 2;
+      const lo = mid - span / 2;
+      const n = hist.length;
+      const pts = [];
+      hist.forEach((h, i) => {
+        if (h.weight_kg == null) return;
+        const x = padX + i * (W - padX * 2) / (n - 1);
+        const y = padTop + (1 - (h.weight_kg - lo) / span) * (H - padTop - padBot);
+        pts.push({ x, y, h });
+      });
+      let path = '', area = '';
+      if (pts.length >= 2) {
+        path = 'M' + pts.map((p) => p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' L');
+        area = path + ` L${pts[pts.length - 1].x.toFixed(1)} ${H} L${pts[0].x.toFixed(1)} ${H} Z`;
+      }
+      const dots = pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.h.is_today ? 4.4 : 3.1}" fill="${p.h.is_today ? '#FF6B3D' : 'var(--card)'}" stroke="#FF6B3D" stroke-width="2.4"/>`).join('');
+      const guide = pts.length === 1 ? `M${padX} ${pts[0].y.toFixed(1)} L${W - padX} ${pts[0].y.toFixed(1)}` : '';
+      return { empty: false, path, area, dots, guide };
+    },
+
+    /* ============================================================
+       ПРОФИЛЬ: ПЕРЕСЧЁТ НОРМЫ И РУЧНЫЕ ЦЕЛИ
+       ============================================================ */
+    profileInitials() {
+      const n = (this.diary && this.diary.profile && this.diary.profile.first_name) || 'Друг';
+      const parts = String(n).trim().split(/\s+/).filter(Boolean);
+      const a = (parts[0] || 'Д').charAt(0).toUpperCase();
+      const b = parts[1] ? parts[1].charAt(0).toUpperCase() : '';
+      return a + b;
+    },
+
+    profileAdjustLabel() {
+      const adj = this.diary && this.diary.profile ? this.diary.profile.goal_adjust : null;
+      if (adj == null) return '—';
+      if (Math.abs(adj) < 0.001) return 'без изменений';
+      return (adj > 0 ? '+' : '−') + Math.round(Math.abs(adj) * 100) + '%';
+    },
+
+    aiProfileText() {
+      const a = (this.diary && this.diary.ai) || {};
+      const pname = PROVIDER_NAMES[a.provider] || a.provider || 'AI';
+      if (a.available) return `Подключён ${pname} · ${a.model}. Нейросеть разбирает текст и фото, а при ошибке подключается локальный парсер.`;
+      if (a.configured) {
+        const reason = String(a.reason || '').replace(new RegExp('^' + pname + ':\\s*'), '');
+        return `${pname} · ${a.model} временно недоступен${reason ? ' — ' + reason : ''}. Сейчас работает локальный парсер.`;
+      }
+      return 'AI-ключ не настроен — используется встроенный локальный парсер. Он мгновенно разбирает описания блюд и не требует интернета.';
+    },
+
+    openCalc() {
+      const p = this.diary.profile;
+      this.calc = {
+        sex: p.sex === 'female' ? 'female' : 'male',
+        age: p.age || 28,
+        height_cm: p.height_cm || 175,
+        weight_kg: p.weight_kg != null ? p.weight_kg : 75,
+        activity_level: ACTIVITY_LEVELS[p.activity_level] ? p.activity_level : 'moderate',
+        goal: GOALS_META[p.goal] ? p.goal : 'maintain',
+        saving: false, error: null,
+      };
+      this.sheet = 'calc';
+      this.haptic('light');
+    },
+
+    recalcPreview() { this.calc.error = null; },
+
+    calcPreview() { return this.localCalc(this.calc); },
+
+    async saveCalc() {
+      const c = this.calc;
+      if (c.saving) return;
+      const age = clampNum(c.age, -1e9, 1e9, NaN), h = clampNum(c.height_cm, -1e9, 1e9, NaN), w = clampNum(c.weight_kg, -1e9, 1e9, NaN);
+      if (!isFinite(age) || !isFinite(h) || !isFinite(w)) { c.error = 'Заполните возраст, рост и вес'; return; }
+      if (age < 10 || age > 100) { c.error = 'Возраст должен быть от 10 до 100 лет'; return; }
+      if (h < 100 || h > 250) { c.error = 'Рост должен быть от 100 до 250 см'; return; }
+      if (w < 25 || w > 350) { c.error = 'Вес должен быть от 25 до 350 кг'; return; }
+      c.saving = true;
+      c.error = null;
+      try {
+        const res = await this.api('/api/profile', {
+          method: 'PUT',
+          body: {
+            sex: c.sex, age: Math.round(age), height_cm: Math.round(h), weight_kg: Math.round(w * 10) / 10,
+            activity_level: c.activity_level, goal: c.goal,
+          },
+        });
+        await this.reloadDiary(false);
+        this.sheet = null;
+        c.saving = false;
+        this.haptic('success');
+        this.showToast('Норма пересчитана: ' + this.fmt(res.calc.target_calories) + ' ккал', '🎯');
+        this.invalidateStats();
+      } catch (e) {
+        c.saving = false;
+        c.error = e.message || 'Не удалось сохранить';
+        this.haptic('error');
+      }
+    },
+
+    openTargets() {
+      const t = this.diary.targets;
+      this.targetsForm = {
+        calories: Math.round(t.calories), protein: Math.round(t.protein),
+        fat: Math.round(t.fat), carbs: Math.round(t.carbs),
+        water: this.diary.water.goal_ml, saving: false, error: null,
+      };
+      this.sheet = 'targets';
+      this.haptic('light');
+    },
+
+    targetsBalance() {
+      const f = this.targetsForm;
+      const fromMacros = Math.round((Number(f.protein) || 0) * 4 + (Number(f.fat) || 0) * 9 + (Number(f.carbs) || 0) * 4);
+      const target = Math.round(Number(f.calories) || 0);
+      if (!target) return { ok: false, text: 'Укажите норму калорий.' };
+      const diff = fromMacros - target;
+      if (Math.abs(diff) / target <= 0.05) return { ok: true, text: `Из БЖУ получается ${this.fmt(fromMacros)} ккал — совпадает с нормой (${this.fmt(target)} ккал).` };
+      const word = diff > 0 ? `на ${this.fmt(diff)} больше` : `на ${this.fmt(-diff)} меньше`;
+      return { ok: false, text: `Из БЖУ получается ${this.fmt(fromMacros)} ккал — это ${word} нормы (${this.fmt(target)} ккал). Можно поправить углеводы или жиры.` };
+    },
+
+    async saveTargets() {
+      const f = this.targetsForm;
+      if (f.saving) return;
+      const vals = ['calories', 'protein', 'fat', 'carbs', 'water'].map((k) => parseFloat(String(f[k]).replace(',', '.')));
+      if (vals.some((n) => !isFinite(n))) { f.error = 'Заполните все поля'; return; }
+      const [kcal, p, fat, carbs, water] = vals;
+      if (kcal < 800 || kcal > 8000) { f.error = 'Калории: от 800 до 8000'; return; }
+      if (p < 0 || p > 500 || fat < 0 || fat > 400 || carbs < 0 || carbs > 1000) { f.error = 'Проверьте значения БЖУ'; return; }
+      if (water < 500 || water > 8000) { f.error = 'Вода: от 500 до 8000 мл'; return; }
+      f.saving = true;
+      f.error = null;
+      try {
+        await this.api('/api/targets', {
+          method: 'PUT',
+          body: { target_calories: kcal, target_protein: p, target_fat: fat, target_carbs: carbs, water_goal_ml: Math.round(water) },
+        });
+        await this.reloadDiary(false);
+        this.sheet = null;
+        f.saving = false;
+        this.haptic('success');
+        this.showToast('Норма обновлена', '🎯');
+        this.invalidateStats();
+      } catch (e) {
+        f.saving = false;
+        f.error = e.message || 'Не удалось сохранить норму';
+        this.haptic('error');
+      }
+    },
+
+    /* ============================================================
+       СТАТИСТИКА
+       ============================================================ */
+    async loadStats() {
+      const seq = ++statsSeq;
+      const period = this.statsPeriod;
+      this.statsLoading = true;
+      try {
+        const res = await this.api('/api/stats?period=' + period);
+        if (seq !== statsSeq) return;
+        this.stats = res;
+        this.statsStale = false;
+        this.pickDefaultBar(res);
+      } catch (e) {
+        if (seq === statsSeq) this.showToast(e.message || 'Не удалось загрузить статистику', '⚠️');
+      } finally {
+        if (seq === statsSeq) this.statsLoading = false;
+      }
+    },
+
+    pickDefaultBar(res) {
+      const days = (res && res.days) || [];
+      if (this.statsSelected && days.some((d) => d.date === this.statsSelected)) return;
+      const logged = days.filter((d) => d.has_logs);
+      if (logged.length) { this.statsSelected = logged[logged.length - 1].date; return; }
+      const today = days.find((d) => d.is_today);
+      this.statsSelected = today ? today.date : null;
+    },
+
+    setStatsPeriod(p) {
+      if (this.statsPeriod === p) return;
+      this.statsPeriod = p;
+      this.haptic('selection');
+      this.loadStats();
+    },
+
+    selectBar(b) {
+      this.statsSelected = b.date;
+      this.haptic('selection');
+    },
+
+    statsRangeLabel() {
+      const s = this.stats;
+      if (!s) return 'Загрузка…';
+      const a = parseISO(s.start), b = parseISO(s.end);
+      const f = (d) => d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()];
+      return (s.period === 'week' ? 'Неделя: ' : '30 дней: ') + f(a) + ' – ' + f(b);
+    },
+
+    fmtShort(v) {
+      const n = Math.round(Number(v) || 0);
+      if (n >= 1000) {
+        const k = n / 1000;
+        return (Math.round(k * 10) / 10).toString().replace('.', ',').replace(',0', '') + 'к';
+      }
+      return String(n);
+    },
+
+    calChart() {
+      const s = this.stats;
+      if (!s) return { bars: [], ticks: [], targetPct: 0 };
+      const days = s.days || [];
+      const target = s.targets.calories || 1;
+      const maxCal = Math.max(target, ...days.map((d) => d.calories || 0));
+      const step = maxCal > 5000 ? 1000 : 500;
+      const maxVal = Math.ceil(maxCal * 1.04 / step) * step || step;
+      const month = s.period === 'month';
+      const bars = days.map((d, i) => {
+        let color = 'var(--ring-track)';
+        let ring = '#3B82F6';
+        if (d.has_logs || d.calories > 0) {
+          if (d.status === 'goal') { color = '#84CC16'; ring = '#84CC16'; }
+          else if (d.status === 'over') { color = '#FF6B3D'; ring = '#FF6B3D'; }
+          else { color = '#60A5FA'; ring = '#3B82F6'; }
+        }
+        const h = d.calories > 0 ? Math.max(2.5, Math.min(100, d.calories / maxVal * 100)) : 0;
+        const width = month ? '62%' : 'min(28px, 74%)';
+        let style = `height:${h}%; width:${width}; background:${color};`;
+        if (this.statsSelected === d.date) style += ` box-shadow: 0 0 0 2px var(--card), 0 0 0 4px ${ring};`;
+        else if (!d.has_logs) style += ' opacity:.4;';
+        let label = '';
+        if (!month) label = d.weekday;
+        else if (i % 5 === 0 || i === days.length - 1) label = String(d.day);
+        return { ...d, h, style, label };
+      });
+      const ticks = [
+        { pct: 100, label: this.fmtShort(maxVal) },
+        { pct: 50, label: this.fmtShort(maxVal / 2) },
+        { pct: 0, label: '0' },
+      ];
+      return { bars, ticks, targetPct: Math.min(100, target / maxVal * 100) };
+    },
+
+    statsMacros() {
+      const s = this.stats;
+      if (!s) return { pShare: 0, fShare: 0, cShare: 0, ideal: '—' };
+      const sm = s.summary;
+      const pk = (sm.avg_protein || 0) * 4, fk = (sm.avg_fat || 0) * 9, ck = (sm.avg_carbs || 0) * 4;
+      const tot = pk + fk + ck || 1;
+      const p = Math.round(pk / tot * 100), f = Math.round(fk / tot * 100), c = Math.max(0, 100 - p - f);
+      const t = s.targets;
+      const tk = t.protein * 4 + t.fat * 9 + t.carbs * 4 || 1;
+      const ip = Math.round(t.protein * 4 / tk * 100), ift = Math.round(t.fat * 9 / tk * 100), ic = Math.max(0, 100 - ip - ift);
+      return { pShare: p, fShare: f, cShare: c, ideal: `Б ${ip}% · Ж ${ift}% · У ${ic}%` };
+    },
+
+    statsMacroRows() {
+      const s = this.stats;
+      if (!s) return [];
+      const sm = s.summary, t = s.targets;
+      return [
+        { key: 'protein', name: 'Белки', color: '#3B82F6', value: sm.avg_protein, target: t.protein },
+        { key: 'fat', name: 'Жиры', color: '#F59E0B', value: sm.avg_fat, target: t.fat },
+        { key: 'carbs', name: 'Углеводы', color: '#10B981', value: sm.avg_carbs, target: t.carbs },
+      ].map((m) => ({ ...m, pct: m.target > 0 ? Math.min(100, Math.round(m.value / m.target * 100)) : 0 }));
+    },
+
+    waterAvgPct() {
+      const s = this.stats;
+      if (!s) return 0;
+      const goal = s.targets.water_goal_ml || 1;
+      return Math.min(100, Math.round((s.summary.avg_water_ml || 0) / goal * 100));
+    },
+
+    selectedDay() {
+      const s = this.stats;
+      if (!s || !this.statsSelected) return null;
+      return (s.days || []).find((d) => d.date === this.statsSelected) || null;
+    },
+
+    selectedDayTitle() {
+      const d = this.selectedDay();
+      if (!d) return '';
+      const dt = parseISO(d.date);
+      const wd = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'][dt.getDay()];
+      return `${wd}, ${dt.getDate()} ${MONTHS_GEN[dt.getMonth()]}`;
+    },
+
+    statusLabel(status) {
+      if (status === 'goal') return 'В норме';
+      if (status === 'over') return 'Перебор';
+      if (status === 'partial') return 'Есть записи';
+      return 'Нет записей';
+    },
+
+    statusColor(status) {
+      if (status === 'goal') return 'var(--lime-ink)';
+      if (status === 'over') return 'var(--coral)';
+      if (status === 'partial') return 'var(--blue)';
+      return 'var(--muted)';
+    },
+
+    avgBadgeStyle(avg, target) {
+      const pct = target > 0 ? avg / target * 100 : 0;
+      if (pct > 105) return 'background: rgba(255,107,61,.14); color: var(--coral)';
+      if (pct >= 80) return 'background: rgba(132,204,22,.2); color: var(--lime-ink)';
+      return 'background: rgba(59,130,246,.14); color: var(--blue)';
+    },
+
+    kcalPctLabel() {
+      const s = this.stats;
+      if (!s || !s.targets.calories) return '';
+      return Math.round((s.summary.avg_calories || 0) / s.targets.calories * 100) + '% от цели';
+    },
+
+    weightChangeLabel() {
+      const wc = this.stats && this.stats.summary ? this.stats.summary.weight_change : null;
+      if (wc == null) return '—';
+      if (Math.abs(wc) < 0.05) return '0 кг';
+      return (wc > 0 ? '+' : '−') + this.fmtWeight(Math.abs(wc)) + ' кг';
+    },
+
+    weightChangeColor() {
+      const wc = this.stats && this.stats.summary ? this.stats.summary.weight_change : null;
+      if (wc == null || Math.abs(wc) < 0.05) return 'color: var(--text)';
+      return wc > 0 ? 'color: var(--amber)' : 'color: var(--green)';
+    },
+
+    statsWeightChart() {
+      const s = this.stats;
+      const logs = (s && s.weight_logs) || [];
+      if (!logs.length) return { count: 0, path: '', area: '', dots: '', labels: '' };
+      const W = 320, H = 108, padL = 14, padR = 14, padTop = 14, padBot = 28;
+      const vals = logs.map((l) => Number(l.weight_kg) || 0);
+      const min = Math.min(...vals), max = Math.max(...vals);
+      const span = Math.max(1, max - min);
+      const lo = min - span * 0.18, hi = max + span * 0.18;
+      const range = (hi - lo) || 1;
+      const n = logs.length;
+      const pts = logs.map((l, i) => {
+        const x = n === 1 ? W / 2 : padL + i * (W - padL - padR) / (n - 1);
+        const y = padTop + (1 - ((Number(l.weight_kg) || 0) - lo) / range) * (H - padTop - padBot);
+        return { x, y, l };
+      });
+      const line = 'M' + pts.map((p) => p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' L');
+      const path = n >= 2 ? line : '';
+      const area = n >= 2 ? line + ` L${pts[n - 1].x.toFixed(1)} ${H - padBot} L${pts[0].x.toFixed(1)} ${H - padBot} Z` : '';
+      const dots = pts.map((p, i) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${i === n - 1 ? 4.6 : 3.2}" fill="${i === n - 1 ? '#FF6B3D' : 'var(--card)'}" stroke="#FF6B3D" stroke-width="2.4"/>`).join('');
+      const fmtD = (iso) => { const d = parseISO(iso); return d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()]; };
+      const font = 'font-size="10" font-weight="600" fill="var(--muted)" font-family="Inter, sans-serif"';
+      const first = logs[0], last = logs[n - 1];
+      let labels = `<text x="${padL}" y="${H - 8}" ${font}>${fmtD(first.date)} · ${this.fmtWeight(first.weight_kg)} кг</text>`;
+      if (n > 1) labels += `<text x="${W - padR}" y="${H - 8}" text-anchor="end" ${font}>${fmtD(last.date)} · ${this.fmtWeight(last.weight_kg)} кг</text>`;
+      return { count: n, path, area, dots, labels };
+    },
+  };
+}
+
+/* module-level счётчики (не реактивны) */
+let foodReqSeq = 0;
+let foodTimer = null;
+let deleting = false;
+let statsSeq = 0;
+
+</script>
+</body>
+</html>
